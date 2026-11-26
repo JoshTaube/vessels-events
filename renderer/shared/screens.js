@@ -29,6 +29,16 @@
   const isLE = (cue) => !!cue && ((cue.screen && cue.screen.theme) ? cue.screen.theme === 'lesser-evil' : String(cue.id).charAt(0) === '3');
   const scr = (cls, le, inner) => `<div class="scr ${cls}${le ? ' le' : ''}">${le ? leFrame : ''}${inner}</div>`;
 
+  // VOTE NOW (Josh, 2026-11-23). Phones sleep between votes and a web page can't wake one, so for the first
+  // VOTE_CUE_MS of every vote the room is told outright: the heading cross-fades from the question to a pulsing
+  // VOTE NOW and the line above it reads "Unlock your phone", then both fade back. The two texts share one grid cell
+  // (.swap), so nothing on the screen moves or gets covered. render() draws the cue already on or off; tick() turns
+  // it off on time (the screen isn't redrawn when the cue ends).
+  const VOTE_CUE_MS = 6000;
+  const voteCue = (opensAt, now) => !!opensAt && now >= opensAt - 1000 && now - opensAt < VOTE_CUE_MS;
+  const swap = (tag, cls, q, vn, lv, now) => `<${tag} class="${cls} swap${voteCue(lv.opensAt, now) ? ' cue' : ''}" data-vote-open="${+lv.opensAt || 0}">`
+    + `<span class="q">${q}</span><span class="vn">${vn}</span></${tag}>`;
+
   // The hold loop: the night's menu loop video if the show file has one, else drifting smoke behind the wordmark.
   // In Lesser Evil it's the navy stage with the logo breathing instead.
   const loop = (show, line, le) => le
@@ -66,7 +76,11 @@
     const clockEl = left != null ? `<div class="timer" data-vote-end="${lv.closesAt}">${clock(left)}</div>` : (lv ? '' : o.timer);
     const qr = show.audience && show.audience.qr && open
       ? `<div class="bigqr"><div class="tile">${show.audience.qr}</div><div class="cap">Scan to vote</div><div class="url">${esc(shortUrl(show.audience.url))}</div></div>` : '';
-    return scr('vote' + (sides ? ' sides' : ''), o.le, `${kick(kickTxt)}<h2>${esc(head)}</h2>${o.sub && open ? `<div class="sub">${esc(o.sub)}</div>` : ''}
+    // an open live vote gets the VOTE NOW cue; anything else draws exactly as before
+    const cued = !!(lv && open && lv.opensAt);
+    const kickEl = cued ? swap('div', 'kick', esc(kickTxt), 'Unlock your phone', lv, p.now) : kick(kickTxt);
+    const headEl = cued ? swap('h2', 'vhead', esc(head), 'Vote now', lv, p.now) : `<h2>${esc(head)}</h2>`;
+    return scr('vote' + (sides ? ' sides' : ''), o.le, `${kickEl}${headEl}${o.sub && open ? `<div class="sub">${esc(o.sub)}</div>` : ''}
       <div class="voterow"><div class="faces n${Math.min(cands.length, 6)}">${cands.map(face).join('')}</div>${qr}</div>
       ${count}${clockEl}`);
   }
@@ -168,8 +182,12 @@
     const gv = gameVote(p);
     if (gv) {
       const open = gv.state === 'open', n = open ? gv.total || 0 : ((gv.result && gv.result.total) || gv.total || 0);
-      return `<div class="votepanel${gv.game === 'le' ? ' le' : ''}"><div class="vp-k">${open ? 'Vote now' : 'Voting closed'}</div>`
-        + `<div class="tile">${aud.qr}</div><div class="cap">Scan to vote</div>`
+      // the VOTE NOW cue here too: "Vote now" pulses and the caption reads "Unlock your phone" for the first seconds
+      const cued = open && !!gv.opensAt;
+      return `<div class="votepanel${gv.game === 'le' ? ' le' : ''}">`
+        + (cued ? swap('div', 'vp-k', 'Vote now', 'Vote now', gv, p.now) : `<div class="vp-k">${open ? 'Vote now' : 'Voting closed'}</div>`)
+        + `<div class="tile">${aud.qr}</div>`
+        + (cued ? swap('div', 'cap', 'Scan to vote', 'Unlock your phone', gv, p.now) : '<div class="cap">Scan to vote</div>')
         + `<div class="vp-n"><b>${n}</b> ${n === 1 ? 'vote' : 'votes'}${open ? ' in' : ''}</div></div>`;
     }
     if (st.qr === false || BIG_QR.includes((cue.screen && cue.screen.type) || 'black') || cvVote(p)) return '';
@@ -193,6 +211,8 @@
   }
   function tick(stage) {
     const p = stage._p, t = p && p.state && p.state.timer;
+    const now = Date.now();
+    stage.querySelectorAll('[data-vote-open]').forEach((el) => el.classList.toggle('cue', voteCue(+el.dataset.voteOpen, now)));
     stage.querySelectorAll('[data-vote-end]').forEach((el) => { const l = +el.dataset.voteEnd - Date.now(), txt = clock(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); });
     // a closed vote's reveal time passing redraws it with the bars and the winner
     const lv = p && p.live && p.live.vote;
@@ -203,5 +223,5 @@
     const left = t.start + t.secs * 1000 - Date.now();
     stage.querySelectorAll('[data-timer]').forEach((el) => { const txt = clock(left); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', left < 10000); });
   }
-  window.VesselsScreens = { render, tick, clock, esc, isLE };
+  window.VesselsScreens = { render, tick, clock, esc, isLE, voteCue, VOTE_CUE_MS };
 })();
