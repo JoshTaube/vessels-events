@@ -381,8 +381,8 @@
 /* the preps: each team's players stacked, one full name a line */
 .stage .led .prep__teams { align-items: center; gap: 56px; }
 .stage .led .prep__team { display: flex; flex-direction: column; gap: 10px; white-space: nowrap; }
-.stage .led .prep__team--for { align-items: flex-end; text-align: right; }
-.stage .led .prep__team--against { align-items: flex-start; text-align: left; }
+.stage .led .prep__team--for { align-items: center; text-align: center; }
+.stage .led .prep__team--against { align-items: center; text-align: center; }
 /* the preps' GET READY: as on the speeches, in capitals, clear of the bar */
 .stage .led .prep .clock.is-ready { font-size: 190px; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; }
 /* the draw: ROUND N at the top, up from the start (the names then come one by one) */
