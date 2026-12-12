@@ -1,0 +1,237 @@
+// Vessels Events: Lesser Evil's debate night (Josh, 2026-12-11). Rounds of 2 v 2, run by the operator, decided by
+// the room's cheers. Pure state like the cue engine: the main process owns it (state.debate), feeds it actions,
+// saves what comes back and the projector draws it (renderer/shared/screens.js, a "debate" cue).
+//
+// A round:
+//   1. the draw: four names from the ticked pool, split into two random pairs. Everyone debates once before anyone
+//      goes twice; the spare seats in a short round go to people who have already had a turn, at random
+//   2. the topic: the operator picks one (a For / Against motion) and reveals it
+//   3. the toss: a coin with one pair's names on each face; the winners choose For or Against
+//   4. the sides: For is green, on the left; Against is purple, on the right. Always
+//   5. the speeches: green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (For always first)
+//   6. the cheer: "who made the more compelling argument?" The operator taps the side the room cheered for
+// Then Next round (the next four) or Final results: every round's topic, its winners and the side they won on.
+// Each round stands alone: no points.
+'use strict';
+
+const TIMES = { opener: 30, closer: 60 };
+const TOSS_MS = 3200;   // the coin's flight on the projector; it lands on the winners' face
+const SPEECHES = [
+  { side: 'for', part: 'opener', label: 'Green opener' },
+  { side: 'against', part: 'opener', label: 'Purple opener' },
+  { side: 'for', part: 'closer', label: 'Green closer' },
+  { side: 'against', part: 'closer', label: 'Purple closer' },
+];
+const PHASES = ['ready', 'drawn', 'topic', 'toss', 'sides', 'speech', 'cheer', 'won', 'final'];
+
+const clean = (s) => String(s == null ? '' : s).trim();
+// the show file's list: names (strings), topics (strings, or {text, bank})
+function names(show) {
+  const seen = new Set(), out = [];
+  for (const n of (show && show.debate && show.debate.names) || []) {
+    const v = clean(n);
+    if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); }
+  }
+  return out;
+}
+function topics(show) {
+  return ((show && show.debate && show.debate.topics) || []).map((t) => (typeof t === 'string' ? { text: clean(t) } : Object.assign({}, t, { text: clean(t && t.text) })))
+    .filter((t) => t.text);
+}
+const timesOf = (show) => Object.assign({}, TIMES, (show && show.debate && show.debate.times) || {});
+const secsOf = (show, n) => timesOf(show)[SPEECHES[n].part];
+
+function initial() {
+  return {
+    round: 0,          // the round on now (0: none yet)
+    phase: 'ready',
+    out: {},           // name -> true: unticked (not in the pool tonight)
+    played: {},        // name -> rounds debated
+    pairs: null,       // [[a, b], [c, d]]: the draw, before sides
+    topic: null,       // the topic's text: picked (and, from 'topic' on, on the projector)
+    used: [],          // topics argued tonight
+    toss: null,        // { winner: 0 | 1, at }: the pair that won the toss
+    sides: null,       // { for: 0 | 1, against: 0 | 1 }: which pair took which side
+    speech: null,      // { n: 0-3, start, secs }
+    winner: null,      // 'for' | 'against'
+    history: [],       // the rounds decided: { round, topic, for: [..], against: [..], winner }
+  };
+}
+
+const clone = (s) => JSON.parse(JSON.stringify(s));
+const pool = (show, d) => names(show).filter((n) => !d.out[n]);
+function shuffle(a, rng) {
+  const x = a.slice();
+  for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
+  return x;
+}
+// Four names: the fewest rounds played first (random within the same count), then shuffled into two pairs.
+function draw(show, d, rng) {
+  const p = pool(show, d);
+  if (p.length < 4) return { error: `Tick at least 4 names (${p.length} in the pool)` };
+  const order = shuffle(p, rng).sort((a, b) => (d.played[a] || 0) - (d.played[b] || 0));
+  const four = shuffle(order.slice(0, 4), rng);
+  return { pairs: [[four[0], four[1]], [four[2], four[3]]] };
+}
+const pairOf = (d, side) => (d.pairs && d.sides ? d.pairs[d.sides[side]] : null);
+const unplay = (d) => { for (const n of [].concat(...(d.pairs || []))) d.played[n] = Math.max(0, (d.played[n] || 0) - 1); };
+const play = (d) => { for (const n of [].concat(...(d.pairs || []))) d.played[n] = (d.played[n] || 0) + 1; };
+const record = (d) => {
+  if (d.phase !== 'won' || !d.winner) return;
+  d.history = d.history.filter((h) => h.round !== d.round);
+  d.history.push({ round: d.round, topic: d.topic, for: pairOf(d, 'for'), against: pairOf(d, 'against'), winner: d.winner });
+};
+// a fresh round: the next four, nothing else decided yet
+function newRound(show, d, rng) {
+  const r = draw(show, d, rng);
+  if (r.error) return r;
+  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, toss: null, sides: null, speech: null, winner: null });
+  play(d);
+  return {};
+}
+
+// What GO (Space, the Stream Deck's GO key) does on the debate's current screen: { action, label } or { why }.
+// { cue: true }: the debate has nothing more to do here (final results are up): GO moves the cue list.
+function next(show, d, now) {
+  switch (d.phase) {
+    case 'ready': return { action: 'draw', label: d.round ? 'Draw the next four' : 'Draw the first four' };
+    case 'drawn': return d.topic ? { action: 'reveal', label: 'Reveal the topic' } : { why: 'Pick a topic on the console' };
+    case 'topic': return { action: 'flip', label: 'Flip the coin' };
+    case 'toss': return now - d.toss.at < TOSS_MS ? { why: 'The coin is in the air' } : { why: 'The winners call it: tap For or Against' };
+    case 'sides': return { action: 'speak', label: 'Start: ' + SPEECHES[0].label };
+    case 'speech': return d.speech.n < 3 ? { action: 'speak', label: 'Next: ' + SPEECHES[d.speech.n + 1].label } : { action: 'cheer', label: 'Ask the room: who was more compelling?' };
+    case 'cheer': return { why: 'Listen to the room, then tap the side that won' };
+    case 'won': return { action: 'next-round', label: 'Next round' };
+    case 'final': return { cue: true };
+    default: return { why: '' };
+  }
+}
+
+// One action in, the next debate state out. Refusals: { state, error } with the old state.
+// rng: Math.random in the show; a seeded one in the tests.
+function reduce(show, state, action, now, rng) {
+  rng = rng || Math.random;
+  const d = clone(state || initial());
+  const fail = (error) => ({ state: state || initial(), error });
+  const ok = (flash) => ({ state: d, flash });
+  switch (action.op) {
+    case 'pool': {   // tick or untick a name (any time: it counts from the next draw)
+      const n = names(show).find((x) => x === action.name);
+      if (!n) return fail('No such name');
+      if (action.on === true || (action.on == null && d.out[n])) delete d.out[n]; else d.out[n] = true;
+      return ok();
+    }
+    case 'pool-all': {
+      d.out = {};
+      if (action.on === false) names(show).forEach((n) => { d.out[n] = true; });
+      return ok();
+    }
+    case 'draw': {   // the first round, or the next one
+      if (!['ready', 'won'].includes(d.phase)) return fail('Finish this round first');
+      record(d);
+      const r = newRound(show, d, rng);
+      return r.error ? fail(r.error) : ok(`Round ${d.round}: ${d.pairs.map((p) => p.join(' & ')).join(' vs ')}`);
+    }
+    case 'redraw': {   // someone isn't here: the same round, four new names
+      if (!['drawn', 'topic'].includes(d.phase)) return fail('Redraw only before the coin toss');
+      unplay(d);
+      const r = draw(show, d, rng);
+      if (r.error) { play(d); return fail(r.error); }
+      d.pairs = r.pairs; play(d);
+      return ok('Redrawn: ' + d.pairs.map((p) => p.join(' & ')).join(' vs '));
+    }
+    case 'topic': {   // pick the topic (before the toss); it goes up on Reveal
+      if (!['drawn', 'topic'].includes(d.phase)) return fail('The topic is set once the coin is tossed');
+      const t = topics(show).find((x) => x.text === action.text);
+      if (!t) return fail('No such topic');
+      d.topic = t.text;
+      return ok(d.phase === 'topic' ? 'Topic changed on the projector' : 'Topic picked: Reveal puts it up');
+    }
+    case 'reveal': {
+      if (d.phase !== 'drawn') return fail(d.phase === 'topic' ? 'The topic is already up' : 'Draw the four first');
+      if (!d.topic) return fail('Pick a topic first');
+      d.phase = 'topic';
+      if (!d.used.includes(d.topic)) d.used.push(d.topic);
+      return ok('Topic revealed');
+    }
+    case 'flip': {
+      if (d.phase !== 'topic') return fail(d.phase === 'drawn' ? 'Reveal the topic first' : 'The coin has been tossed');
+      d.toss = { winner: rng() < 0.5 ? 0 : 1, at: now };
+      d.phase = 'toss';
+      return ok('Coin flipped');
+    }
+    case 'side': {   // the toss winners call it: For or Against (the other pair takes the other side)
+      if (!['toss', 'sides'].includes(d.phase)) return fail('Flip the coin first');
+      if (action.side !== 'for' && action.side !== 'against') return fail('For or Against');
+      if (now - d.toss.at < TOSS_MS - 200) return fail('The coin is still in the air');
+      const w = d.toss.winner;
+      d.sides = action.side === 'for' ? { for: w, against: 1 - w } : { for: 1 - w, against: w };
+      d.phase = 'sides';
+      return ok(`${d.pairs[w].join(' & ')} take ${action.side === 'for' ? 'For (green)' : 'Against (purple)'}`);
+    }
+    case 'speak': {   // start the first speech, or the next one
+      if (d.phase === 'sides') d.speech = { n: 0, start: now, secs: secsOf(show, 0) };
+      else if (d.phase === 'speech' && d.speech.n < 3) d.speech = { n: d.speech.n + 1, start: now, secs: secsOf(show, d.speech.n + 1) };
+      else return fail(d.phase === 'speech' ? 'That was the last speech: ask the room' : 'Not time for the speeches');
+      d.phase = 'speech';
+      return ok(SPEECHES[d.speech.n].label);
+    }
+    case 'restart': {   // the clock again from the top (a false start)
+      if (d.phase !== 'speech') return fail('No speech is on');
+      d.speech = { n: d.speech.n, start: now, secs: secsOf(show, d.speech.n) };
+      return ok('Clock restarted');
+    }
+    case 'extend': {
+      if (d.phase !== 'speech') return fail('No speech is on');
+      d.speech.secs += action.secs || 15;
+      return ok(`+${action.secs || 15} s`);
+    }
+    case 'cheer': {
+      if (d.phase !== 'speech' || d.speech.n < 3) return fail('After the four speeches');
+      d.phase = 'cheer';
+      return ok('The room decides');
+    }
+    case 'win': {   // the side the room cheered for (tap the other while it's up to change it)
+      if (!['cheer', 'won'].includes(d.phase)) return fail('Ask the room first');
+      if (action.side !== 'for' && action.side !== 'against') return fail('Green or purple');
+      d.winner = action.side;
+      d.phase = 'won';
+      return ok(`${pairOf(d, action.side).join(' & ')} win the round`);
+    }
+    case 'next-round': {
+      if (d.phase !== 'won') return fail('Crown a winner first');
+      record(d);
+      const r = newRound(show, d, rng);
+      return r.error ? fail(r.error) : ok(`Round ${d.round}: ${d.pairs.map((p) => p.join(' & ')).join(' vs ')}`);
+    }
+    case 'final': {   // the recap: every round decided tonight (the one on now, if it has a winner)
+      if (d.phase !== 'won') return fail('Crown this round’s winner first');
+      record(d);
+      d.phase = 'final';
+      return ok('Final results');
+    }
+    case 'unfinal': {   // back from the recap to the last round's result (a slip of the finger)
+      if (d.phase !== 'final') return fail('The final results aren’t up');
+      d.phase = 'won';
+      return ok('Back to the round');
+    }
+    case 'reset': return { state: initial(), flash: 'The debates start over' };
+    default: return fail(`Unknown debate step ${action.op}`);
+  }
+}
+
+// What the console needs besides the state: the names with their counts, the topics with used marks, what GO does.
+function view(show, d, now) {
+  d = d || initial();
+  return {
+    names: names(show).map((n) => ({ name: n, on: !d.out[n], played: d.played[n] || 0 })),
+    inPool: pool(show, d).length,
+    topics: topics(show).map((t) => ({ text: t.text, bank: t.bank || null, used: d.used.includes(t.text), picked: d.topic === t.text })),
+    next: next(show, d, now),
+    speech: d.speech ? Object.assign({}, SPEECHES[d.speech.n], { n: d.speech.n, endsAt: d.speech.start + d.speech.secs * 1000 }) : null,
+    green: pairOf(d, 'for'), purple: pairOf(d, 'against'),
+    tossLanded: !!(d.toss && now - d.toss.at >= TOSS_MS - 200),
+  };
+}
+
+module.exports = { TIMES, TOSS_MS, SPEECHES, PHASES, initial, reduce, view, next, names, topics, timesOf };

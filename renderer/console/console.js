@@ -48,9 +48,11 @@
     }
     $('empty').classList.add('hidden'); $('board').classList.remove('hidden');
     $('showName').textContent = show.name;
+    document.body.classList.toggle('gp', show.palette === 'green-purple');   // Lesser Evil in green and purple
     $('showMeta').textContent = [show.date, show.venue].filter(Boolean).join(' · ');
     const curSeg = v.current ? v.current.id.charAt(0) : '0';
-    $('rail').innerHTML = SEG.map(([k, n]) => `<span class="${k === curSeg ? 'on' + (k === '3' ? ' le' : '') : k < curSeg ? 'done' : ''}">${n}</span>`).join('');
+    const segs = new Set(show.cues.map((q) => q.id.charAt(0)));   // only the parts this night has
+    $('rail').innerHTML = SEG.filter(([k]) => segs.has(k)).map(([k, n]) => `<span class="${k === curSeg ? 'on' + (k === '3' ? ' le' : '') : k < curSeg ? 'done' : ''}">${n}</span>`).join('');
 
     // NOW
     const c = v.current;
@@ -102,11 +104,13 @@
     const qrOn = st.qr !== false;
     $('qrBtn').classList.toggle('off', !qrOn);
     $('qrBtn').firstChild.textContent = `Corner QR · ${qrOn ? 'on' : 'off'} `;
-    $('audUrl').textContent = show.audience ? 'Audience: ' + show.audience.url.replace(/^https:\/\//, '') : '';
+    $('qrBtn').classList.toggle('hidden', show.online === false);   // a night with no phones has no QR
+    $('audUrl').textContent = show.online === false ? '' : show.audience ? 'Audience: ' + show.audience.url.replace(/^https:\/\//, '') : '';
     renderCues(show, st, v);
     renderPad(p);
     renderSeats(show, st, p.live);
     renderGame(p);
+    renderDebate(p);
     renderMusic(p);
     renderDeck(p);
     // host mirror
@@ -297,6 +301,55 @@
     if (m) $('mvpTxt').innerHTML = m.players.length ? m.players.map((x) => `<b>${esc(x.name)}</b> · ${x.skill} skill points`).join('<br>') + (m.games > 1 ? `<br>${m.games} games` : '') : 'Nobody has scored a skill point yet';
   }
 
+  // Lesser Evil's debate night (src/debate.js): where the round is, what GO does, this moment's buttons, the topics
+  // and who's in the draw. A night with no phones hides the game, check-in and host cards (they'd only say offline).
+  const DPH = { ready: 'waiting for the draw', drawn: 'the four are drawn', topic: 'the topic is up', toss: 'the coin toss', sides: 'sides taken',
+    speech: 'the speeches', cheer: 'the room decides', won: 'winner crowned', final: 'final results' };
+  const both = (ns) => (ns || []).map(esc).join(' &amp; ');
+  function renderDebate(p) {
+    const show = p.show, st = p.state, V = p.view && p.view.debate, card = $('dbCard');
+    const offline = show.online === false;
+    ['gameCard', 'checkinCard', 'hostCard'].forEach((id) => $(id).classList.toggle('hidden', offline));
+    card.classList.toggle('hidden', !V);
+    if (!V) return;
+    const d = st.debate, c = p.view.current, here = !!(c && c.screen && c.screen.type === 'debate'), nx = V.next;
+    card.classList.toggle('live', here);
+    $('dbRound').textContent = d.round ? `Round ${d.round} · ${DPH[d.phase]}` : 'no rounds yet';
+    $('dbStep').disabled = !here || !nx.action;
+    $('dbStepTxt').textContent = !here ? 'GO plays the debates from their cue' : nx.action ? nx.label : nx.cue ? 'Results up · GO: next cue' : nx.why;
+    // the round so far
+    let now = '';
+    if (d.pairs && !d.sides) now = `<div class="dbpairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
+    if (d.sides) now = `<div class="dbsides"><span class="g${d.winner === 'for' ? ' win' : ''}">For · <b>${both(V.green)}</b></span><span class="p${d.winner === 'against' ? ' win' : ''}">Against · <b>${both(V.purple)}</b></span></div>`;
+    if (d.topic) now += `<div class="dbtopic${d.phase === 'drawn' ? ' pend' : ''}">${d.phase === 'drawn' ? 'Picked (not up yet): ' : ''}${esc(d.topic)}</div>`;
+    if (V.speech && d.phase === 'speech') now += `<div class="dbspeech ${V.speech.side === 'for' ? 'g' : 'p'}"><span>${esc(V.speech.label)} · ${V.speech.n + 1} of 4</span><b data-end="${V.speech.endsAt}"></b></div>`;
+    if (d.phase === 'toss') now += `<div class="dbcall"><b>${both(d.pairs[d.toss.winner])}</b> won the toss: For or Against?</div>`;
+    if ($('dbNow')._html !== now) { $('dbNow').innerHTML = now; $('dbNow')._html = now; }
+    // this moment's buttons
+    const b = (op, label, cls, extra) => `<button class="${cls || ''}" data-op="${op}"${extra || ''}>${label}</button>`;
+    let acts = '';
+    if (d.phase === 'drawn' || d.phase === 'topic') acts += b('redraw', 'Redraw the four');
+    if (d.phase === 'drawn' && d.topic) acts += b('reveal', 'Reveal the topic', 'main');
+    if (d.phase === 'toss' || d.phase === 'sides') acts += b('side', `For <small>green</small>`, 'g' + (d.sides && d.sides.for === d.toss.winner ? ' on' : ''), ' data-side="for"')
+      + b('side', `Against <small>purple</small>`, 'p' + (d.sides && d.sides.against === d.toss.winner ? ' on' : ''), ' data-side="against"');
+    if (d.phase === 'speech') acts += b('restart', 'Restart the clock') + b('extend', '+15 s');
+    if (d.phase === 'cheer' || d.phase === 'won') acts += b('win', `Green wins <small>${both(V.green)}</small>`, 'g big' + (d.winner === 'for' ? ' on' : ''), ' data-side="for"')
+      + b('win', `Purple wins <small>${both(V.purple)}</small>`, 'p big' + (d.winner === 'against' ? ' on' : ''), ' data-side="against"');
+    if (d.phase === 'won') acts += b('next-round', 'Next round', 'main') + b('final', 'Final results', 'main');
+    if (d.phase === 'final') acts += b('unfinal', 'Back to the last round');
+    if ($('dbActs')._html !== acts) { $('dbActs').innerHTML = acts; $('dbActs')._html = acts; }
+    // the topics: pick one before the toss (used tonight: greyed, still pickable)
+    const canPick = d.phase === 'drawn' || d.phase === 'topic';
+    const used = V.topics.filter((t) => t.used).length;
+    $('dbTopicN').textContent = `${V.topics.length - used} fresh of ${V.topics.length}` + (canPick ? '' : ' · pick after the draw');
+    const th = V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}"${canPick ? '' : ' disabled'} data-topic="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.text)}</button>`).join('');
+    if ($('dbTopics')._html !== th) { $('dbTopics').innerHTML = th; $('dbTopics')._html = th; }
+    // the pool
+    $('dbPoolN').textContent = `${V.inPool} of ${V.names.length}`;
+    const ph = V.names.map((n) => `<button class="${n.on ? 'on' : ''}" data-name="${esc(n.name)}">${esc(n.name)}${n.played ? ` <i>${n.played}</i>` : ''}</button>`).join('');
+    if ($('dbPool')._html !== ph) { $('dbPool').innerHTML = ph; $('dbPool')._html = ph; }
+  }
+
   // the music card: the night's 8 tracks, what's playing, Fade / Duck / volume, the stingers
   function renderMusic(p) {
     const M = p.music;
@@ -355,6 +408,7 @@
     const t = st.timer, left = t ? t.start + t.secs * 1000 - Date.now() : 0;
     [$('timerTxt'), $('hvTimer')].forEach((el) => { el.textContent = t ? clock(left) : ''; el.classList.toggle('low', !!t && left < 10000); });
     VesselsScreens.tick($('pvstage'));
+    document.querySelectorAll('#dbNow [data-end]').forEach((el) => { const l = +el.dataset.end - Date.now(); el.textContent = l > 0 ? clock(l) : 'Time'; el.classList.toggle('low', l < 10000); });
     const vl = $('vLeft'), end = +(vl.dataset.end || 0);
     vl.textContent = end ? clock(end - Date.now()) : '';
     const gc = $('gClock'), ge = +(gc.dataset.end || 0), gl = ge - Date.now();
@@ -446,6 +500,14 @@
   $('openBtn').onclick = () => send({ type: 'open-show' });
   $('mReload').onclick = async () => { const r = await send({ type: 'reload-show' }); toast(r && r.ok ? 'Show file reloaded' : (r && r.error) || 'Couldn’t reload', !(r && r.ok)); };
   $('mReset').onclick = () => send({ type: 'reset-show' });
+
+  // the debate card
+  const debate = async (cmd) => { const r = await send(Object.assign({ type: 'debate' }, cmd)); if (r && r.error) toast(r.error, true); };
+  $('dbStep').onclick = () => go();
+  $('dbActs').onclick = (e) => { const b = e.target.closest('[data-op]'); if (b) debate({ op: b.dataset.op, side: b.dataset.side }); };
+  $('dbTopics').onclick = (e) => { const b = e.target.closest('[data-topic]'); if (b) debate({ op: 'topic', text: b.dataset.topic }); };
+  $('dbPool').onclick = (e) => { const b = e.target.closest('[data-name]'); if (b) debate({ op: 'pool', name: b.dataset.name }); };
+  document.querySelector('#dbCard .dball').onclick = (e) => { const b = e.target.closest('[data-all]'); if (b) debate({ op: 'pool-all', on: b.dataset.all === '1' }); };
 
   // the music card
   const music = async (op, n) => { const r = await send({ type: 'music', op, n }); if (r && r.error) toast(r.error, true); };

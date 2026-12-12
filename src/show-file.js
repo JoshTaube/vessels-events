@@ -9,7 +9,11 @@ const DIRECTOR_TIMES = require('../main/director.js').TIMES;   // the times Auto
 const fs = require('fs');
 
 const FORMAT = 'vessels-show/1';
-const SCREENS = ['black', 'menu-loop', 'title', 'card', 'checkin', 'practice-vote', 'game', 'vote', 'intermission', 'mvp', 'download'];
+const SCREENS = ['black', 'menu-loop', 'title', 'card', 'checkin', 'practice-vote', 'game', 'vote', 'intermission', 'mvp', 'download', 'debate'];
+// the cues that need the cast (their phones, their faces) and the event database; a night without any of them (Lesser
+// Evil's debate night) needs neither a cast nor a host code, and runs offline
+const ONLINE_SCREENS = ['checkin', 'practice-vote', 'game', 'vote', 'mvp'];
+const needsCast = (obj) => !!(obj && Array.isArray(obj.cast) && obj.cast.length) || ((obj && Array.isArray(obj.cues)) ? obj.cues : []).some((c) => c && (c.lock === 'cast' || ONLINE_SCREENS.includes((c.screen && c.screen.type) || 'black')));
 const CODE_RE = /^[A-Z0-9-]{4,12}$/;
 // the game steps a cue may take on entry (Core Vessels' captain actions and Lesser Evil's host buttons, main/night.js)
 const ENGINE_STEPS = ['start', 'begin', 'next', 'continue', 'openvote', 'rematch', 'skipIntro', 'startTimer', 'skip'];
@@ -35,8 +39,9 @@ function check(obj, dir, exists) {
 
   // cast
   const cast = Array.isArray(obj.cast) ? obj.cast : [];
-  if (!cast.length) err('"cast" is empty.');
-  else if (cast.length !== 12) warn(`The cast has ${cast.length} people (the show is built for 12).`);
+  const castNight = needsCast(obj);
+  if (!cast.length) { if (castNight) err('"cast" is empty.'); }
+  else if (cast.length !== 12 && castNight) warn(`The cast has ${cast.length} people (the show is built for 12).`);
   const ids = new Set(), names = new Set(), codes = new Map();
   cast.forEach((p, n) => {
     const at = `Cast #${n + 1}${p && p.name ? ` (${p.name})` : ''}`;
@@ -54,7 +59,8 @@ function check(obj, dir, exists) {
     else if (!exists(file(p.photo))) warn(`${at}: photo not found at ${p.photo} (initials will show).`);
   });
   const host = norm(obj.hostCode);
-  if (!CODE_RE.test(host)) err('"hostCode" must be 4 to 12 letters, numbers or dashes.');
+  if (!host && !castNight) { /* a night that runs offline has no host phone */ }
+  else if (!CODE_RE.test(host)) err('"hostCode" must be 4 to 12 letters, numbers or dashes.');
   else if (codes.has(host)) err(`"hostCode" is the same as ${codes.get(host)}'s code.`);
 
   // cues
@@ -78,18 +84,62 @@ function check(obj, dir, exists) {
     // Phase 2: a cue can step its game on entry ("start" on the first game cue), and say where the cast phones go
     if (c.engine != null && !ENGINE_STEPS.includes(String(c.engine))) err(`${at}: "engine" is one of ${ENGINE_STEPS.join(', ')}.`);
     if (c.cast != null && !['le', 'cv', 'none'].includes(c.cast)) err(`${at}: "cast" is "le", "cv" or "none" (where the cast phones go).`);
+    // a music button started on entering the cue (it crossfades over what's playing; the same track keeps going)
+    if (c.music != null && !(Number.isInteger(c.music) && c.music >= 1 && c.music <= 8)) err(`${at}: "music" is a track button, 1 to 8.`);
+    if (sc === 'debate' && !obj.debate) err(`${at}: a debate cue needs the show's "debate" section (the names and the topics).`);
     if (c.loopTo != null) {
       const to = seen.get(String(c.loopTo));
       if (to == null) err(`${at}: loopTo ${c.loopTo} must be an earlier cue.`);
       if (c.loopTimes != null && c.loopTimes !== 'prompts' && !(Number.isInteger(c.loopTimes) && c.loopTimes >= 0)) err(`${at}: "loopTimes" is a number or "prompts".`);
     }
   });
-  if (!cues.some((c) => c && c.lock === 'cast')) warn('No cue waits for the cast check-in (add "lock": "cast" to the welcome cue).');
+  if (castNight && !cues.some((c) => c && c.lock === 'cast')) warn('No cue waits for the cast check-in (add "lock": "cast" to the welcome cue).');
+
+  // Lesser Evil's debate night: the names that can be drawn, the For / Against topics, the clocks, and the music and
+  // sounds it plays by itself (track buttons and stinger numbers from the music bank)
+  const dbt = obj.debate;
+  if (dbt != null) {
+    if (typeof dbt !== 'object') err('"debate" is an object: {"names": [...], "topics": [...]}.');
+    else {
+      const nm = Array.isArray(dbt.names) ? dbt.names : null;
+      if (!nm) err('"debate.names" is a list of names.');
+      else {
+        const seenN = new Set();
+        nm.forEach((n, i) => {
+          const v = String(n == null ? '' : n).trim();
+          if (!v) err(`Debate name #${i + 1} is empty.`);
+          else if (seenN.has(v.toLowerCase())) warn(`Debate name "${v}" is on the list twice (it counts once).`);
+          seenN.add(v.toLowerCase());
+        });
+        if (seenN.size < 4) warn(`${seenN.size} debate names: a round needs 4.`);
+      }
+      const tp = Array.isArray(dbt.topics) ? dbt.topics : null;
+      if (!tp) err('"debate.topics" is a list of For / Against topics.');
+      else {
+        tp.forEach((t, i) => { if (!String((typeof t === 'string' ? t : t && t.text) || '').trim()) err(`Debate topic #${i + 1} has no text.`); });
+        if (!tp.length) warn('No debate topics yet.');
+      }
+      Object.entries(dbt.times || {}).forEach(([k, v]) => {
+        if (!['opener', 'closer'].includes(k)) warn(`"debate.times.${k}" isn't a debate clock (opener, closer).`);
+        else if (!(Number.isInteger(v) && v >= 5 && v <= 600)) err(`"debate.times.${k}" is whole seconds, 5 to 600.`);
+      });
+      const btns = new Set(((obj.music && obj.music.tracks) || []).map((t) => t && t.button));
+      Object.entries(dbt.music || {}).forEach(([k, v]) => {
+        if (!['lobby', 'debate', 'champion'].includes(k)) warn(`"debate.music.${k}" isn't a debate moment (lobby, debate, champion).`);
+        else if (!btns.has(v)) err(`"debate.music.${k}" is ${v}: no track has that button.`);
+      });
+      const nSt = Math.min(4, ((obj.music && obj.music.stingers) || []).length);
+      Object.entries(dbt.sounds || {}).forEach(([k, v]) => {
+        if (!['topic', 'coin', 'time', 'win'].includes(k)) warn(`"debate.sounds.${k}" isn't a debate sound (topic, coin, time, win).`);
+        else if (!(Number.isInteger(v) && v >= 1 && v <= nSt)) err(`"debate.sounds.${k}" is ${v}: no stinger has that number.`);
+      });
+    }
+  }
 
   // Lesser Evil prompts
   const prompts = (obj.lesserEvil && obj.lesserEvil.prompts) || [];
   if (!Array.isArray(prompts)) err('"lesserEvil.prompts" must be a list.');
-  else if (!prompts.length) warn('No Lesser Evil prompts yet.');
+  else if (!prompts.length && castNight) warn('No Lesser Evil prompts yet.');
   else prompts.forEach((p, n) => { if (!String((p && p.text) || '').trim()) err(`Lesser Evil prompt #${n + 1} has no "text".`); });
 
   // music bank: 8 tracks on buttons 1 to 8 (they loop unless "loop": false), up to 4 stingers
@@ -121,10 +171,12 @@ function check(obj, dir, exists) {
       });
     }
   }
+  // Lesser Evil's colours: its own red and blue, or green and purple (the debate night)
+  if (obj.palette != null && obj.palette !== 'green-purple') err('"palette" is "green-purple", or leave it out for Lesser Evil\'s red and blue.');
   // the audience's link (the QR in the corner and on the vote screens)
   const aud = obj.audience && obj.audience.url;
   if (aud != null && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(String(aud))) err('"audience.url" must be a full https:// link.');
-  else if (aud == null) warn(`No "audience.url": the QR points at ${AUDIENCE_URL}.`);
+  else if (aud == null && castNight) warn(`No "audience.url": the QR points at ${AUDIENCE_URL}.`);
   return { errors, warnings };
 }
 
@@ -144,7 +196,8 @@ function load(file) {
     file: path.resolve(file),
     dir,
     hostCode: norm(obj.hostCode),
-    cast: obj.cast.map((p) => Object.assign({}, p, { code: norm(p.code), photo: p.photo && exists(abs(p.photo)) ? abs(p.photo) : null })),
+    online: needsCast(obj),   // false: a night with no phones (no cast, no votes, no QR): it runs offline
+    cast: (obj.cast || []).map((p) => Object.assign({}, p, { code: norm(p.code), photo: p.photo && exists(abs(p.photo)) ? abs(p.photo) : null })),
     cues: obj.cues.map((c) => Object.assign({}, c, { id: String(c.id), loopTo: c.loopTo != null ? String(c.loopTo) : undefined, screen: c.screen || { type: 'black' } })),
     audience: { url: String((obj.audience && obj.audience.url) || AUDIENCE_URL) },
     // missing: the console greys the button out (the file isn't there)
@@ -157,6 +210,6 @@ function load(file) {
 }
 
 // The show as the projector window gets it: no codes.
-const forDisplay = (show) => Object.assign({}, show, { hostCode: undefined, cast: show.cast.map((p) => Object.assign({}, p, { code: undefined })) });
+const forDisplay = (show) => Object.assign({}, show, { hostCode: undefined, cast: (show.cast || []).map((p) => Object.assign({}, p, { code: undefined })) });
 
-module.exports = { FORMAT, SCREENS, AUDIENCE_URL, check, load, forDisplay, slug };
+module.exports = { FORMAT, SCREENS, AUDIENCE_URL, check, load, forDisplay, slug, needsCast };

@@ -1,0 +1,430 @@
+{
+  "format": "vessels-show/1",
+  "id": "lesser-evil-night",
+  "name": "Lesser Evil · Debate Night",
+  "date": "Rehearsal",
+  "venue": "Rehearsal",
+  "palette": "green-purple",
+  "cues": [
+    {
+      "id": "101",
+      "title": "Doors open",
+      "music": 1,
+      "screen": {
+        "type": "menu-loop",
+        "tagline": "Defend the indefensible.",
+        "theme": "lesser-evil"
+      }
+    },
+    {
+      "id": "201",
+      "title": "Welcome",
+      "music": 1,
+      "say": "Good evening, and welcome to Lesser Evil!",
+      "screen": {
+        "type": "title",
+        "logo": true,
+        "kicker": "Live",
+        "subtitle": "Two against two. You decide.",
+        "theme": "lesser-evil"
+      }
+    },
+    {
+      "id": "210",
+      "title": "How it works",
+      "say": "Two against two. One side is for it, one side is against it. You cheer for the better argument.",
+      "screen": {
+        "type": "card",
+        "kicker": "How it works",
+        "title": "Two against two",
+        "body": "One pair argues for it. One pair argues against it. You cheer for the more compelling argument.",
+        "theme": "lesser-evil"
+      }
+    },
+    {
+      "id": "301",
+      "title": "The debates",
+      "say": "Let’s meet our first four.",
+      "screen": {
+        "type": "debate",
+        "kicker": "Lesser Evil",
+        "title": "Let the debates begin",
+        "theme": "lesser-evil"
+      }
+    },
+    {
+      "id": "601",
+      "title": "Goodnight",
+      "say": "Thank you, and goodnight!",
+      "screen": {
+        "type": "menu-loop",
+        "tagline": "Thank you, and goodnight.",
+        "theme": "lesser-evil"
+      }
+    }
+  ],
+  "debate": {
+    "names": [
+      "Ava",
+      "Bram",
+      "Cleo",
+      "Dev",
+      "Esme",
+      "Finn",
+      "Gia",
+      "Hugo",
+      "Iris",
+      "Jude"
+    ],
+    "topics": [
+      {
+        "text": "Everyone should be slightly itchy at all times, everywhere",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should have one nostril blocked at all times",
+        "bank": "absurd"
+      },
+      {
+        "text": "All beds should be faintly and permanently moist",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should wake at 3am nightly and stay awake",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should have a small persistent cough with no cause",
+        "bank": "absurd"
+      },
+      {
+        "text": "All phone batteries should die at 34 percent",
+        "bank": "absurd"
+      },
+      {
+        "text": "All wifi should drop for one second every four minutes",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every song should stop 12 seconds before it ends",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every film should be black and white",
+        "bank": "absurd"
+      },
+      {
+        "text": "All books should come with one important page missing",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every conversation should end mid-sentence",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should be assigned a laugh they cannot change",
+        "bank": "absurd"
+      },
+      {
+        "text": "All phones should ring at maximum volume during funerals only",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every hangover should last exactly as long as the night did",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every text you regret sending should be resent on its anniversary, annually",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should relive their worst decision in real time once a year",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every birthday should be announced with the years you have left",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should hear a countdown they cannot turn off",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every mirror should show you at your current age plus thirty",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every good memory should fade twice as fast as every bad one",
+        "bank": "absurd"
+      },
+      {
+        "text": "All holidays should be spent doing your job unpaid",
+        "bank": "absurd"
+      },
+      {
+        "text": "Backing into a parking spot should be a legally recognized flex",
+        "bank": "absurd"
+      },
+      {
+        "text": "Saturdays should be abolished",
+        "bank": "absurd"
+      },
+      {
+        "text": "Eye contact longer than 3 seconds should legally mean you're in love",
+        "bank": "absurd"
+      },
+      {
+        "text": "All fonts except Comic Sans should be illegal",
+        "bank": "absurd"
+      },
+      {
+        "text": "Silence should be legally classified as music",
+        "bank": "absurd"
+      },
+      {
+        "text": "Everyone should be required to eat lunch alone",
+        "bank": "absurd"
+      },
+      {
+        "text": "Whistling in public should carry a fine",
+        "bank": "absurd"
+      },
+      {
+        "text": "Umbrellas should be banned. Embrace the rain",
+        "bank": "absurd"
+      },
+      {
+        "text": "The letter A should be removed from the alphabet",
+        "bank": "absurd"
+      },
+      {
+        "text": "Straws should only be distributed in pairs",
+        "bank": "absurd"
+      },
+      {
+        "text": "All cars must be painted the same shade of beige",
+        "bank": "absurd"
+      },
+      {
+        "text": "All apps must close at 8pm sharp",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every selfie must be approved by a panel of three strangers",
+        "bank": "absurd"
+      },
+      {
+        "text": "Boneless wings should be legally renamed chicken nuggets",
+        "bank": "absurd"
+      },
+      {
+        "text": "Replying 'K' should be a perfectly acceptable response",
+        "bank": "absurd"
+      },
+      {
+        "text": "Every staircase must have exactly one trick step",
+        "bank": "absurd"
+      },
+      {
+        "text": "All meetings must be conducted while walking in a circle",
+        "bank": "absurd"
+      },
+      {
+        "text": "Shoes must be removed to enter any building, including stadiums",
+        "bank": "absurd"
+      },
+      {
+        "text": "Cheese should be a controlled substance available by prescription",
+        "bank": "absurd"
+      },
+      {
+        "text": "All statues must be updated yearly to reflect current fashion",
+        "bank": "absurd"
+      },
+      {
+        "text": "All receipts must be read aloud dramatically before payment",
+        "bank": "absurd"
+      },
+      {
+        "text": "Hold music should be replaced with someone playing the recorder poorly",
+        "bank": "absurd"
+      },
+      {
+        "text": "All movie trailers must reveal the ending",
+        "bank": "absurd"
+      },
+      {
+        "text": "Voice memo replies should be acceptable for every text",
+        "bank": "hard"
+      },
+      {
+        "text": "Ghosting after one bad date should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Friends who are always late should pay for dinner",
+        "bank": "hard"
+      },
+      {
+        "text": "Correcting grammar in casual conversation should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Toasters should be the only acceptable wedding gift",
+        "bank": "hard"
+      },
+      {
+        "text": "You should tell your friends when their kid is misbehaving",
+        "bank": "hard"
+      },
+      {
+        "text": "Fully reclining your seat should be allowed on any flight",
+        "bank": "hard"
+      },
+      {
+        "text": "Hosts should be allowed to assign guests chores at dinner parties",
+        "bank": "hard"
+      },
+      {
+        "text": "Work should count as a valid reason to skip your best friend's bachelor party",
+        "bank": "hard"
+      },
+      {
+        "text": "All old women should be allowed to refer to babies as delicious",
+        "bank": "hard"
+      },
+      {
+        "text": "Asking a couple to move their wedding date for you should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Breaking up over text should be acceptable no matter how long the relationship was",
+        "bank": "hard"
+      },
+      {
+        "text": "Staying friends with your friend's ex should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Dating a friend's ex should be fair game after one day",
+        "bank": "hard"
+      },
+      {
+        "text": "Discussing politics at Thanksgiving should be encouraged",
+        "bank": "hard"
+      },
+      {
+        "text": "Correcting your boss in front of the team should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "You should never warn your work friend when they're about to be fired",
+        "bank": "hard"
+      },
+      {
+        "text": "Taking the last cup of coffee without brewing more should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Microwaving fish at the office should be praised",
+        "bank": "hard"
+      },
+      {
+        "text": "Telling people their hobby is a waste of money should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Adults should be allowed to trick-or-treat without a kid",
+        "bank": "hard"
+      },
+      {
+        "text": "Asking someone's age directly should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Asking why someone is still single should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "You should be allowed to tell friends their dog is badly trained",
+        "bank": "hard"
+      },
+      {
+        "text": "Wicked the musical should be declared overrated",
+        "bank": "hard"
+      },
+      {
+        "text": "Charging a planning fee for organizing every group trip should be standard",
+        "bank": "hard"
+      },
+      {
+        "text": "Leaving a group chat without explanation should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "You should tell someone when their partner is rude to waitstaff",
+        "bank": "hard"
+      },
+      {
+        "text": "Eating before arriving at a dinner party should be acceptable",
+        "bank": "hard"
+      },
+      {
+        "text": "Leaving a party without saying goodbye to the host should be acceptable",
+        "bank": "hard"
+      }
+    ],
+    "times": {
+      "opener": 30,
+      "closer": 60
+    },
+    "music": {
+      "lobby": 1,
+      "debate": 2,
+      "champion": 3
+    },
+    "sounds": {
+      "topic": 1,
+      "coin": 2,
+      "time": 3,
+      "win": 4
+    }
+  },
+  "music": {
+    "tracks": [
+      {
+        "button": 1,
+        "name": "Main theme / Lobby",
+        "file": "../../../Vessels_6_12/Democracy Feed.mp3"
+      },
+      {
+        "button": 2,
+        "name": "2v2",
+        "file": "../../../Vessels_6_12/le-main-rounds.mp3"
+      },
+      {
+        "button": 3,
+        "name": "Champion",
+        "file": "../../../Vessels_6_12/end_results_music.mp3"
+      }
+    ],
+    "stingers": [
+      {
+        "name": "Topic",
+        "file": "../../../Vessels_6_12/le-topic-pop.mp3"
+      },
+      {
+        "name": "Coin flip",
+        "file": "../../../Vessels_6_12/le-coin-flip.mp3"
+      },
+      {
+        "name": "Time",
+        "file": "../../../Vessels_6_12/le-buzzer.mp3"
+      },
+      {
+        "name": "Gavel",
+        "file": "../../../Vessels_6_12/le-gavel.mp3"
+      }
+    ]
+  }
+}

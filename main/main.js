@@ -26,6 +26,7 @@ const Night = require('./night.js');
 const Server = require('./server.js');
 const Music = require('./music.js');
 const Deck = require('./deck.js');
+const Debate = require('../src/debate.js');
 
 const arg = (k) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
 const MUTE = process.argv.includes('--mute');   // the tests: everything plays, nothing is heard
@@ -38,7 +39,8 @@ const PROD = path.resolve(ROOT, '..', 'Vessels_6_12');         // production: th
 let store, settings;
 let show = null, state = null, problems = { errors: [], warnings: [], file: null };
 let consoleWin = null, displayWin = null, projector = null;   // projector: the Electron display the audience sees, or null
-let night = null, web = null, siteProblem = null;              // the online side; the TVs' web server
+let night = null, web = null, siteProblem = null;              // the online side (for this show); the TVs' web server
+let nightAll = null;                                           // the online side, made once at startup (unless offline)
 let audioWin = null, music = null;                             // the music: its hidden player window and its model
 const deck = { test: false, last: null, failed: [] };          // the Stream Deck: test mode, the last key heard, keys we couldn't take
 
@@ -55,7 +57,8 @@ function loadShow(file, opts) {
   problems = { errors: r.errors, warnings: r.warnings, file };
   if (!r.show) { broadcast(); return false; }   // a bad file never replaces a good one mid-show
   show = r.show;
-  show.audience.qr = QR.svg(show.audience.url);   // the audience QR, made here once (works offline)
+  // the audience QR, made here once (works offline). A night with no phones (the debate night) has none
+  show.audience.qr = show.online ? QR.svg(show.audience.url) : null;
   settings.showFile = show.file; store.write('settings.json', settings);
   const saved = !(opts && opts.fresh) && store.read('state.json', null);
   const now = Date.now();
@@ -67,6 +70,9 @@ function loadShow(file, opts) {
     state.flash = { text: 'Show loaded', at: now };
   }
   save(true);
+  // the online side only for a night that uses it: a debate night never registers rooms or polls the database
+  if (nightAll && !show.online) nightAll.stop();
+  night = nightAll && show.online ? nightAll : null;
   if (night) { night.attach(show); night.setContext(state, curCue()); }
   if (music) music.setBank(show.music);
   broadcast();
@@ -92,11 +98,13 @@ function act(action) {
     night.extendVote(secs);
     if (!state.timer) { state.flash = { text: `+${secs} s on the vote`, at: Date.now() }; broadcast(); return { ok: true }; }
   }
-  const before = curCue();
+  const before = curCue(), dBefore = state.debate;
   const r = Engine.reduce(show, state, action, Date.now());
   if (r.error) { if (action.type !== 'phones') broadcast({ error: r.error }); return { error: r.error }; }
   state = r.state;
   save();
+  debateEffects(dBefore, state.debate, action);
+  if (['go', 'back', 'jump'].includes(action.type)) cueMusic(before, curCue());
   if (night) {
     if (action.type === 'reset') night.reset();
     const after = curCue();
@@ -106,6 +114,46 @@ function act(action) {
   broadcast();
   return { ok: true };
 }
+
+// The debate night plays its own music and sounds as it goes (show.debate.music: track buttons; .sounds: stingers):
+// the lobby bed from the draw, the 2v2 bed from the first speech, the lobby again once a winner is crowned, the
+// champion music under the final results; the topic, the coin, a speaker's time running out and the winner's sting.
+function debateEffects(a, b, action) {
+  if (!music || !show || !show.debate || !b) return;
+  const m = show.debate.music || {}, snd = show.debate.sounds || {};
+  const pa = a ? a.phase : 'ready', pb = b.phase;
+  const track = (n) => { if (n) music.play(n); };
+  const sting = (n) => { if (n) music.stinger(n); };
+  if (pb !== pa || (a && b.round !== a.round)) {
+    if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.lobby);
+    else if (pb === 'topic' && pa === 'drawn') sting(snd.topic);
+    else if (pb === 'toss') { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }   // the coin lands: GO's line changes
+    else if (pb === 'speech' && pa === 'sides') track(m.debate);
+    else if (pb === 'won' && pa === 'cheer') { sting(snd.win); track(m.lobby); }
+    else if (pb === 'final') track(m.champion);
+  }
+  // a speaker's time running out: the time sound, once, when the clock hits zero (moved on before then: none)
+  clearTimeout(debateEffects.t);
+  const sp = pb === 'speech' && b.speech;
+  if (sp && snd.time) {
+    const left = sp.start + sp.secs * 1000 - Date.now();
+    if (left > 0) debateEffects.t = setTimeout(() => sting(snd.time), left);
+  }
+}
+// a cue's own track on entry ("music": a button): it crossfades over what's playing, the same track keeps going
+function cueMusic(before, after) {
+  if (!music || !after || !after.music || (before && before.id === after.id)) return;
+  const r = music.play(after.music);
+  if (r && r.error) broadcast({ error: r.error });
+}
+// GO on a debate cue: the debate's next step; once the final results are up, the next cue
+function debateGo() {
+  const nx = Engine.view(show, state, Date.now()).debate.next;
+  if (nx.cue) return null;
+  if (nx.why) { broadcast({ error: nx.why }); return { error: nx.why }; }
+  return act({ type: 'debate', op: nx.action });
+}
+const onDebate = () => { const c = curCue(); return !!(c && c.screen && c.screen.type === 'debate' && show.debate); };
 
 // ---------------------------------------------------------------------------------------------
 // What each window gets. The projector never sees the codes or the operator's problems list.
@@ -126,7 +174,7 @@ function payload(forConsole, extra) {
   if (!forConsole) return base;
   const all = screen.getAllDisplays(), primaryId = screen.getPrimaryDisplay().id;
   return Object.assign(base, extra || {}, {
-    problems: siteProblem ? Object.assign({}, problems, { warnings: [siteProblem].concat(problems.warnings) }) : problems,
+    problems: siteProblem && show && show.online ? Object.assign({}, problems, { warnings: [siteProblem].concat(problems.warnings) }) : problems,
     displays: all.map((d) => Displays.describe(d, primaryId)),
     projector: projector ? Displays.describe(projector, primaryId) : null,
     displayChoice: settings.display ? settings.display.id : null,
@@ -431,6 +479,7 @@ async function command(cmd, fromConsole) {
     // first returns to the live game.
     case 'go': {
       if (replayAt >= 0) return replayLive();
+      if (!cmd.cue && show && state && onDebate()) { const r = debateGo(); if (r) return r; }
       if (!cmd.cue && night && show && state && night.directorOn(curCue())) {
         const r = await night.directorGo('operator');
         if (!r.cue) {
@@ -470,6 +519,8 @@ async function command(cmd, fromConsole) {
     }
     // the music card, the Stream Deck's setup sheet (test mode; a tile clicked does what its key does)
     case 'music': return fromConsole ? musicCmd(cmd) : { error: 'console only' };
+    // the debate card: the pool, the topic, the side the toss winners call, the winner, next round, final results
+    case 'debate': return fromConsole ? act(Object.assign({}, cmd, { type: 'debate' })) : { error: 'console only' };
     case 'deck-test': {
       if (!fromConsole) return { error: 'console only' };
       deck.test = !!cmd.on; deck.last = null;
@@ -501,7 +552,7 @@ app.whenReady().then(async () => {
   if (cfg) {
     if (!fs.existsSync(path.join(SITE, 'tv.html'))) siteProblem = 'The event build is missing (web/_site): run web\\deploy.ps1 once, then restart. The games can’t load until then.';
     try { web = await Server.start([SITE, PROD]); } catch (e) { siteProblem = 'The games’ web server didn’t start: ' + e.message; }
-    night = Night.make({ db: EV.make(cfg), EV, store, act: (a) => act(a), onChange: broadcastSoon, runInEngine, onScreen,
+    nightAll = Night.make({ db: EV.make(cfg), EV, store, act: (a) => act(a), onChange: broadcastSoon, runInEngine, onScreen,
       log: (m) => console.log('[night] ' + m) });
   }
   makeConsole();

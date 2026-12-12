@@ -1,0 +1,208 @@
+// Lesser Evil's debate night (src/debate.js, its cue in src/cue-engine.js, its screens in renderer/shared/screens.js,
+// its show file in src/show-file.js). If this breaks: someone debates three times while another never does, a round
+// skips a step, the coin lands on the wrong pair, the colours swap sides, or the recap loses a round.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const Debate = require('../src/debate.js');
+const Engine = require('../src/cue-engine.js');
+const ShowFile = require('../src/show-file.js');
+
+// a seeded random, so a test run is the same every time
+const seeded = (seed) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const NAMES = ['Ava', 'Bram', 'Cleo', 'Dev', 'Esme', 'Finn', 'Gia', 'Hugo', 'Iris', 'Jude'];
+const TOPICS = [{ text: 'Socks should be sold one at a time', bank: 'absurd' }, 'Ghosting should be acceptable', { text: 'Ice should be banned', bank: 'hard' }];
+const show = (o) => Object.assign({ debate: { names: NAMES, topics: TOPICS } }, o);
+
+// play actions in order; each must succeed. Returns the last state.
+function run(sh, steps, rng, t0 = 1e12) {
+  let d = Debate.initial(), t = t0;
+  for (const a of steps) {
+    t += a.wait || 1000;
+    const r = Debate.reduce(sh, d, a, t, rng);
+    assert.equal(r.error, undefined, `${a.op}: ${r.error}`);
+    d = r.state;
+  }
+  return { d, t };
+}
+const ROUND = [{ op: 'topic', text: 'Ghosting should be acceptable' }, { op: 'reveal' }, { op: 'flip' }, { op: 'side', side: 'against', wait: 4000 },
+  { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'for' }];
+
+test('a round runs draw, topic, toss, sides, four speeches, the cheer, a winner', () => {
+  const sh = show();
+  let d = Debate.initial(), t = 1e12;
+  const step = (a, wait = 1000) => { t += wait; const r = Debate.reduce(sh, d, a, t, seeded(7)); assert.equal(r.error, undefined, r.error); d = r.state; return r; };
+  assert.equal(Debate.next(sh, d, t).action, 'draw');
+  step({ op: 'draw' });
+  assert.equal(d.phase, 'drawn'); assert.equal(d.round, 1);
+  assert.equal(new Set([].concat(...d.pairs)).size, 4, 'four different people, two pairs');
+  assert.match(Debate.next(sh, d, t).why, /Pick a topic/);
+  step({ op: 'topic', text: 'Ghosting should be acceptable' });
+  assert.equal(Debate.next(sh, d, t).action, 'reveal');
+  step({ op: 'reveal' }); assert.equal(d.phase, 'topic');
+  step({ op: 'flip' }); assert.equal(d.phase, 'toss');
+  // the winners can't call it while the coin is in the air
+  assert.match(Debate.reduce(sh, d, { op: 'side', side: 'for' }, t + 500).error, /in the air/);
+  step({ op: 'side', side: 'against' }, Debate.TOSS_MS);
+  assert.deepEqual(d.sides, { for: 1 - d.toss.winner, against: d.toss.winner }, 'the toss winners took Against');
+  // For always speaks first: green opener, purple opener, green closer, purple closer
+  const order = [];
+  for (let i = 0; i < 4; i++) { step({ op: 'speak' }); order.push([Debate.SPEECHES[d.speech.n].side, d.speech.secs]); }
+  assert.deepEqual(order, [['for', 30], ['against', 30], ['for', 60], ['against', 60]]);
+  assert.match(Debate.reduce(sh, d, { op: 'speak' }, t).error, /last speech/);
+  step({ op: 'cheer' }); assert.equal(d.phase, 'cheer');
+  step({ op: 'win', side: 'against' }); assert.equal(d.winner, 'against');
+  step({ op: 'win', side: 'for' }); assert.equal(d.winner, 'for', 'the other side can still be tapped while the result is up');
+  assert.equal(Debate.next(sh, d, t).action, 'next-round');
+});
+
+test('the draw goes through everyone before anyone debates twice; a short round fills with repeats', () => {
+  const sh = show();
+  for (let seed = 1; seed <= 25; seed++) {
+    const rng = seeded(seed);
+    const steps = [{ op: 'draw' }, ...ROUND, { op: 'next-round' }, ...ROUND, { op: 'next-round' }];
+    const { d } = run(sh, steps, rng);
+    const first8 = d.history.flatMap((h) => h.for.concat(h.against));
+    assert.equal(new Set(first8).size, 8, 'rounds 1 and 2: eight different people');
+    const third = [].concat(...d.pairs);
+    const fresh = NAMES.filter((n) => !first8.includes(n));
+    for (const n of fresh) assert.ok(third.includes(n), `round 3 includes ${n}, who hasn't debated (seed ${seed})`);
+    assert.equal(new Set(third).size, 4);
+    assert.equal(Object.values(d.played).reduce((a, b) => a + b, 0), 12);
+  }
+});
+
+test('unticked names are never drawn; fewer than 4 in the pool refuses the draw', () => {
+  const sh = show();
+  let { d } = run(sh, ['Ava', 'Bram', 'Cleo', 'Dev', 'Esme', 'Finn'].map((name) => ({ op: 'pool', name })));
+  const r = Debate.reduce(sh, d, { op: 'draw' }, 1e12, seeded(3));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([].concat(...r.state.pairs).sort(), ['Gia', 'Hugo', 'Iris', 'Jude']);
+  d = Debate.reduce(sh, d, { op: 'pool', name: 'Gia' }, 1e12).state;
+  assert.match(Debate.reduce(sh, d, { op: 'draw' }, 1e12).error, /at least 4/);
+  d = Debate.reduce(sh, d, { op: 'pool-all', on: true }, 1e12).state;
+  assert.deepEqual(d.out, {});
+});
+
+test('a redraw before the toss puts the first four back in the queue', () => {
+  const sh = show();
+  const { d } = run(sh, [{ op: 'draw' }, { op: 'redraw' }], seeded(11));
+  assert.equal(Object.values(d.played).reduce((a, b) => a + b, 0), 4, 'only the four on stage count as played');
+  assert.match(Debate.reduce(sh, run(sh, [{ op: 'draw' }, { op: 'topic', text: 'Ice should be banned' }, { op: 'reveal' }, { op: 'flip' }], seeded(1)).d,
+    { op: 'redraw' }, 2e12).error, /before the coin toss/);
+});
+
+test('used topics are marked; the recap keeps every round with its winners and their side', () => {
+  const sh = show();
+  const second = ROUND.map((a) => (a.op === 'topic' ? { op: 'topic', text: 'Ice should be banned' } : a.op === 'win' ? { op: 'win', side: 'against' } : a));
+  const { d, t } = run(sh, [{ op: 'draw' }, ...ROUND, { op: 'next-round' }, ...second, { op: 'final' }], seeded(5));
+  assert.equal(d.phase, 'final');
+  assert.deepEqual(d.history.map((h) => [h.round, h.topic, h.winner]), [[1, 'Ghosting should be acceptable', 'for'], [2, 'Ice should be banned', 'against']]);
+  for (const h of d.history) { assert.equal(h.for.length, 2); assert.equal(h.against.length, 2); }
+  const v = Debate.view(sh, d, t);
+  assert.deepEqual(v.topics.filter((x) => x.used).map((x) => x.text), ['Ghosting should be acceptable', 'Ice should be banned']);
+  assert.equal(Debate.next(sh, d, t).cue, true, 'final results up: GO moves the cue list');
+  // back from the recap and on to another round: the recap doesn't count a round twice
+  const back = run(sh, [{ op: 'draw' }, ...ROUND, { op: 'next-round' }, ...second, { op: 'final' }, { op: 'unfinal' }, { op: 'final' }], seeded(5)).d;
+  assert.equal(back.history.length, 2);
+});
+
+test('the cue engine carries the debate: GO-free steps, S5 on a speech, reset starts over', () => {
+  const sh = Object.assign(show(), { cast: [], cues: [{ id: '301', title: 'The debates', screen: { type: 'debate' } }] });
+  let s = Engine.initial(sh, 1e12);
+  s = Engine.reduce(sh, s, { type: 'go' }, 1e12 + 1000).state;
+  const step = (a, t) => { const r = Engine.reduce(sh, s, Object.assign({ type: 'debate' }, a), t, seeded(2)); assert.equal(r.error, undefined, r.error); s = r.state; };
+  step({ op: 'draw' }, 1e12 + 2000);
+  step({ op: 'topic', text: 'Ice should be banned' }, 1e12 + 3000);
+  step({ op: 'reveal' }, 1e12 + 4000); step({ op: 'flip' }, 1e12 + 5000); step({ op: 'side', side: 'for' }, 1e12 + 9000); step({ op: 'speak' }, 1e12 + 10000);
+  assert.equal(s.debate.speech.secs, 30);
+  s = Engine.reduce(sh, s, { type: 'safety', id: 'S5' }, 1e12 + 11000).state;
+  assert.equal(s.debate.speech.secs, 60, 'S5 adds its 30 s to the speech');
+  const v = Engine.view(sh, s, 1e12 + 11000);
+  assert.equal(v.debate.speech.label, 'Green opener');
+  assert.equal(Engine.reduce(sh, s, { type: 'reset' }, 1e12 + 12000).state.debate.phase, 'ready');
+});
+
+test('a debate night needs no cast, host code or audience link, and runs offline; its references are checked', () => {
+  const r = ShowFile.load(path.join(ROOT, 'shows/lesser-evil-night/show.json'));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.show.online, false);
+  assert.ok(r.show.debate.topics.length >= 40, 'the night has the hard and absurd topics');
+  assert.equal(ShowFile.load(path.join(ROOT, 'shows/sample-show/show.json')).show.online, true, 'the Vessels night still goes online');
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'shows/lesser-evil-night/show.json'), 'utf8'));
+  const check = (mut) => { const o = JSON.parse(JSON.stringify(base)); mut(o); return ShowFile.check(o, ROOT, () => true).errors.join(' | '); };
+  assert.match(check((o) => { delete o.debate; }), /debate cue needs the show's "debate" section/);
+  assert.match(check((o) => { o.debate.music.debate = 7; }), /no track has that button/);
+  assert.match(check((o) => { o.debate.sounds.coin = 9; }), /no stinger has that number/);
+  assert.match(check((o) => { o.debate.times.opener = 2; }), /whole seconds/);
+  assert.match(check((o) => { o.cues[0].music = 12; }), /track button/);
+  // a Vessels night still needs its cast
+  assert.match(check((o) => { o.cues.push({ id: '610', title: 'MVP', screen: { type: 'mvp' } }); }), /"cast" is empty/);
+});
+
+// the projector: green For on the left, purple Against on the right, the coin, the clock, the recap
+const ctx = { window: {}, document: { currentScript: null } };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/shared/screens.js'), 'utf8'), ctx);
+const S = ctx.window.VesselsScreens;
+const draw = (d, now) => {
+  const stage = { classList: { toggle() {} }, querySelectorAll: () => [] };
+  S.render(stage, { now, show: show({ cast: [], audience: {} }), state: { debate: d }, view: { current: { id: '301', screen: { type: 'debate', theme: 'lesser-evil' } } } });
+  return stage.innerHTML;
+};
+
+test('the projector draws each moment of a round, For green on the left', () => {
+  assert.equal(S.TOSS_MS, Debate.TOSS_MS, 'the coin lands when the console expects it to');
+  const sh = show(), rng = seeded(9);
+  const at = (n) => run(sh, [{ op: 'draw' }, ...ROUND].slice(0, n), rng);
+  assert.match(draw(Debate.initial(), 0), /scr debate ready le/);
+  let { d, t } = at(1);
+  assert.match(draw(d, t), /The debaters/);
+  ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND].slice(0, 4), seeded(9)));
+  const toss = draw(d, t);
+  assert.match(toss, /class="dcoin" style="--end:(1800|1980)deg/);
+  assert.equal(toss.includes(`--end:${1800 + (d.toss.winner ? 180 : 0)}deg`), true, 'the coin lands on the winners');
+  ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND].slice(0, 6), seeded(9)));
+  const sp = draw(d, t);
+  const g = sp.indexOf('dside green'), p = sp.indexOf('dside purple');
+  assert.ok(g > 0 && p > g, 'green (For) before purple (Against)');
+  assert.match(sp, /dside green live/); assert.match(sp, /dside purple dim/);
+  assert.match(sp, /<div class="dpart">Opening<\/div><div class="dclock" data-debate-end=/);
+  ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND], seeded(9)));
+  const won = draw(d, t);
+  assert.match(won, /dside green win"><div class="dwin">Winner/);
+  assert.match(won, /win the round/);
+  const fin = run(sh, [{ op: 'draw' }, ...ROUND, { op: 'final' }], seeded(9));
+  const rec = draw(fin.d, fin.t);
+  assert.match(rec, /Tonight’s winners/);
+  assert.match(rec, /<span class="dr-t">Ghosting should be acceptable<\/span><span class="dr-w green">/);
+  assert.match(rec, /<span class="dr-s green">For<\/span>/);
+});
+
+test('the debate night wears green and purple; a show without the palette keeps Lesser Evil red and blue', () => {
+  const paint = (palette) => {
+    const cls = new Set();
+    const stage = { classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } }, querySelectorAll: () => [] };
+    S.render(stage, { now: 0, show: show({ cast: [], audience: {}, palette }), state: { debate: Debate.initial() },
+      view: { current: { id: '301', screen: { type: 'debate', theme: 'lesser-evil' } } } });
+    return { gp: cls.has('gp'), html: stage.innerHTML };
+  };
+  const g = paint('green-purple'), rb = paint(undefined);
+  assert.equal(g.gp, true);
+  assert.match(g.html, /lesser_evil_logo_gp\.svg/);
+  assert.equal(rb.gp, false);
+  assert.match(rb.html, /lesser_evil_logo\.svg/);
+  const logo = fs.readFileSync(path.join(ROOT, 'renderer/assets/lesser_evil_logo_gp.svg'), 'utf8');
+  assert.doesNotMatch(logo, /#004aad|#ff5757/i, 'no red or blue left in the green and purple logo');
+  assert.equal(ShowFile.load(path.join(ROOT, 'shows/lesser-evil-night/show.json')).show.palette, 'green-purple');
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'shows/lesser-evil-night/show.json'), 'utf8'));
+  assert.match(ShowFile.check(Object.assign(base, { palette: 'red' }), ROOT, () => true).errors.join(), /"palette" is "green-purple"/);
+});

@@ -187,3 +187,109 @@
 .stage .scr.le .kick.swap.cue > .vn { color: var(--le-cream); }
 @keyframes votenow { 50% { opacity: .55; transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .stage .swap > span { transition: none; } .stage .swap.cue > .vn { animation: none; } }
+
+/* ---- Lesser Evil's debate night (screens.js debateHTML) ----
+   Green is For, on the left; purple is Against, on the right (Josh, 2026-12-11: colours that stand for nothing).
+   The coin is gold until it lands; the sides take their colour once the toss winners call it. */
+.stage { --dg: #34c776; --dg-2: #1d8a4f; --dp: #a465f2; --dp-2: #6531b0; --gold: #e8c46a; --gold-2: #a67c2b; }
+.stage .scr.debate { padding: 70px 110px; }
+.stage .scr.debate .kick { margin-bottom: 18px; }
+.stage .dtopic { font-family: var(--garamond); font-style: italic; font-size: 54px; line-height: 1.25; max-width: 1500px; color: var(--text); }
+.stage .scr.le .dtopic { color: var(--le-cream); }
+.stage .dtopic.big { font-size: 92px; line-height: 1.15; animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dtopic.top { font-size: 46px; max-width: 1640px; }
+/* the draw: two pairs, gold, either side of "vs" */
+.stage .dpairs { display: flex; align-items: center; gap: 70px; margin-top: 70px; }
+.stage .dpairs.small { margin-top: 64px; gap: 50px; transform: scale(.78); }
+.stage .dpair { display: flex; align-items: baseline; gap: 22px; padding: 34px 54px; border-radius: 26px; background: rgba(232,196,106,.08);
+  box-shadow: inset 0 0 0 2px rgba(232,196,106,.55), 0 20px 60px rgba(0,0,0,.45); animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dpairs .dpair:last-child { animation-delay: .25s; }
+.stage .dpair b { font-family: var(--oswald); font-weight: 700; font-size: 72px; letter-spacing: .04em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+.stage .dpair i { font-family: var(--garamond); font-style: italic; font-size: 52px; color: rgba(245,241,232,.6); }
+.stage .dvs { font-family: var(--cinzel); font-weight: 700; font-size: 64px; color: rgba(245,241,232,.55); }
+/* the toss: a gold coin, one pair on each face, a few turns in the air, landing on the winners */
+.stage .dcoinbox { margin-top: 40px; perspective: 1800px; animation: dhop 3.2s cubic-bezier(.3,.7,.4,1) both; }
+.stage .dcoin { position: relative; width: 560px; height: 560px; transform-style: preserve-3d; animation: dflip 3.2s cubic-bezier(.15,.6,.25,1) both; }
+.stage .dface { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: radial-gradient(circle at 38% 30%, #fff1c4, var(--gold) 38%, var(--gold-2) 78%, #6d4f17);
+  box-shadow: inset 0 0 0 14px rgba(109,79,23,.55), inset 0 0 0 20px rgba(255,241,196,.4), 0 30px 80px rgba(0,0,0,.6); }
+.stage .dface.f1 { transform: rotateY(180deg); }
+.stage .dface .dpair { flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; box-shadow: none; animation: none; }
+.stage .dface .dpair b { font-size: 60px; color: #3d2a06; max-width: 440px; overflow: hidden; text-overflow: ellipsis; }
+.stage .dface .dpair i { font-size: 44px; color: rgba(61,42,6,.7); }
+@keyframes dflip { from { transform: rotateY(0deg); } to { transform: rotateY(var(--end, 1800deg)); } }
+@keyframes dhop { 0% { transform: translateY(0) scale(.9); } 40% { transform: translateY(-120px) scale(1.04); } 100% { transform: translateY(0) scale(1); } }
+.stage .dcall { margin-top: 36px; font-family: var(--oswald); font-weight: 500; font-size: 48px; letter-spacing: .04em; animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dcall b { font-weight: 700; color: var(--gold); text-transform: uppercase; }
+.stage .dcall i { font-family: var(--garamond); color: rgba(245,241,232,.6); }
+.stage .dcall span { display: block; margin-top: 8px; font-family: var(--garamond); font-style: italic; font-size: 40px; opacity: .75; }
+/* the board: For (green) left, Against (purple) right */
+.stage .dboard { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; width: 100%; margin-top: 44px; }
+.stage .dside { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 520px; padding: 40px;
+  border-radius: 34px; transition: scale .5s, filter .5s; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dside.purple { animation-delay: .15s; }
+.stage .dside.green { background: linear-gradient(160deg, rgba(52,199,118,.32), rgba(29,138,79,.16)); box-shadow: inset 0 0 0 3px var(--dg), 0 24px 70px rgba(0,0,0,.45); }
+.stage .dside.purple { background: linear-gradient(200deg, rgba(164,101,242,.34), rgba(101,49,176,.18)); box-shadow: inset 0 0 0 3px var(--dp), 0 24px 70px rgba(0,0,0,.45); }
+.stage .dlab { font-family: var(--oswald); font-weight: 700; font-size: 96px; letter-spacing: .14em; text-transform: uppercase; line-height: 1; }
+.stage .dside.green .dlab { color: var(--dg); }
+.stage .dside.purple .dlab { color: var(--dp); }
+.stage .dnames { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stage .dnames b { font-family: var(--oswald); font-weight: 600; font-size: 66px; letter-spacing: .04em; text-transform: uppercase; color: var(--le-cream); line-height: 1.1; }
+.stage .dside.dim { filter: brightness(.42) saturate(.45); scale: .96; }
+.stage .dside.live { scale: 1.02; }
+.stage .dside.green.live { box-shadow: inset 0 0 0 5px var(--dg), 0 0 90px rgba(52,199,118,.45); }
+.stage .dside.purple.live { box-shadow: inset 0 0 0 5px var(--dp), 0 0 90px rgba(164,101,242,.45); }
+.stage .dpart { margin-top: 10px; font-family: var(--ui); font-weight: 800; font-size: 24px; letter-spacing: .36em; text-transform: uppercase; color: rgba(245,241,232,.8); }
+.stage .dclock { font-family: var(--oswald); font-weight: 700; font-size: 150px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--le-cream); }
+.stage .dclock.low { color: var(--le-red-2); }
+.stage .dclock.over { color: var(--le-red-2); animation: votenow 1s ease-in-out infinite; }
+.stage .dwin { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); padding: 12px 40px; border-radius: 999px; background: var(--gold); color: #3d2a06;
+  font-family: var(--oswald); font-weight: 700; font-size: 34px; letter-spacing: .3em; text-transform: uppercase; box-shadow: 0 10px 40px rgba(232,196,106,.5); animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dside.win { scale: 1.04; }
+.stage .dside.green.win { box-shadow: inset 0 0 0 6px var(--dg), 0 0 140px rgba(52,199,118,.6); }
+.stage .dside.purple.win { box-shadow: inset 0 0 0 6px var(--dp), 0 0 140px rgba(164,101,242,.6); }
+.stage .dask { margin-top: 40px; font-family: var(--oswald); font-weight: 700; font-size: 60px; letter-spacing: .03em; color: var(--le-cream); animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dask span { display: block; margin-top: 6px; font-family: var(--garamond); font-style: italic; font-weight: 400; font-size: 42px; opacity: .75; }
+.stage .dresult { margin-top: 40px; font-family: var(--oswald); font-weight: 500; font-size: 56px; color: var(--le-cream); animation: rise .6s .2s cubic-bezier(.2,.8,.2,1) both; }
+.stage .dresult b { font-weight: 700; text-transform: uppercase; }
+.stage .dresult.green b { color: var(--dg); }
+.stage .dresult.purple b { color: var(--dp); }
+.stage .dresult i, .stage .dr-w i { font-family: var(--garamond); color: rgba(245,241,232,.6); }
+.stage .dnote { margin-top: 36px; font-family: var(--ui); font-weight: 700; font-size: 24px; letter-spacing: .34em; text-transform: uppercase; color: rgba(245,241,232,.6); }
+/* final results: a line per round, topic, winners, their side */
+.stage .drecap { list-style: none; margin: 46px 0 0; padding: 0; width: 100%; max-width: 1640px; display: grid; gap: 14px; text-align: left; }
+.stage .drecap li { display: grid; grid-template-columns: 60px 1fr auto 170px; align-items: center; gap: 30px; padding: 16px 30px; border-radius: 18px;
+  background: rgba(245,241,232,.05); box-shadow: inset 0 0 0 1px rgba(245,241,232,.14); animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.stage .drecap li:nth-child(2) { animation-delay: .12s; } .stage .drecap li:nth-child(3) { animation-delay: .24s; } .stage .drecap li:nth-child(4) { animation-delay: .36s; }
+.stage .drecap li:nth-child(5) { animation-delay: .48s; } .stage .drecap li:nth-child(6) { animation-delay: .6s; } .stage .drecap li:nth-child(n+7) { animation-delay: .72s; }
+.stage .dr-n { font-family: var(--oswald); font-weight: 700; font-size: 40px; color: rgba(245,241,232,.45); }
+.stage .dr-t { font-family: var(--garamond); font-style: italic; font-size: 34px; line-height: 1.2; color: var(--le-cream); }
+.stage .dr-w { font-family: var(--oswald); font-weight: 700; font-size: 38px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.stage .dr-w.green { color: var(--dg); } .stage .dr-w.purple { color: var(--dp); }
+.stage .dr-s { justify-self: end; padding: 8px 0; width: 170px; text-align: center; border-radius: 999px; font-family: var(--oswald); font-weight: 700; font-size: 26px;
+  letter-spacing: .24em; text-transform: uppercase; color: #0b1526; }
+.stage .dr-s.green { background: var(--dg); } .stage .dr-s.purple { background: var(--dp); }
+.stage .drecap.tight { gap: 8px; margin-top: 30px; }
+.stage .drecap.tight li { padding: 9px 26px; }
+.stage .drecap.tight .dr-t { font-size: 27px; } .stage .drecap.tight .dr-w { font-size: 30px; } .stage .drecap.tight .dr-n { font-size: 30px; }
+.stage .drecap.two { grid-template-columns: 1fr 1fr; max-width: 1760px; }
+.stage .drecap.two li { grid-template-columns: 40px 1fr 120px; gap: 16px; }
+.stage .drecap.two .dr-w { grid-column: 2; grid-row: 2; font-size: 24px; } .stage .drecap.two .dr-t { font-size: 22px; } .stage .drecap.two .dr-s { grid-row: 1 / 3; grid-column: 3; width: 120px; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .stage .dcoin, .stage .dcoinbox { animation-duration: .01s; } }
+
+/* ---- Lesser Evil in green and purple (show.palette "green-purple": the debate night) ----
+   Every red becomes purple and every blue becomes green; the navy stage becomes a deep plum-black. The cream type and
+   the gold coin stay. Time running low turns gold (red is gone). */
+.stage.gp { --le-blue: #1d8a4f; --le-blue-2: #34c776; --le-red: #7b3fcf; --le-red-2: #a465f2;
+  --le-navy: #1d1730; --le-navy-2: #150f24; --le-navy-3: #0c0a14; }
+.stage.gp .scr.le {
+  background: radial-gradient(46% 54% at 30% 22%, rgba(52,199,118,.22), rgba(52,199,118,0) 66%), radial-gradient(46% 54% at 70% 22%, rgba(164,101,242,.3), rgba(164,101,242,0) 66%),
+    linear-gradient(rgba(0,0,0,0), rgba(52,199,118,.07) 55%, rgba(164,101,242,.09)), radial-gradient(at 50% -10%, #1d1730, #0c0a14 70%); }
+.stage.gp .le-stripe { background: linear-gradient(90deg, var(--dg) 0, var(--dg) 50%, var(--dp) 50%, var(--dp) 100%); }
+.stage.gp .le-live { background: var(--dp-2); }
+.stage.gp .champ .coin, .stage.gp .scr.le .seat.in .coin, .stage.gp .scr.le .face.side.win, .stage.gp .scr.le .face.win .coin { box-shadow: inset 0 0 0 3px var(--le-cream), 0 0 60px rgba(164,101,242,.5); }
+.stage.gp .votepanel.le .tile, .stage.gp .scr.le .bigqr .tile { box-shadow: 0 0 0 2px rgba(245,241,232,.4), 0 0 60px rgba(164,101,242,.4); }
+.stage.gp .scr.le h2.swap.cue > .vn { text-shadow: 0 0 44px rgba(164,101,242,.6); }
+.stage.gp .games .g.le-g { background: radial-gradient(at 50% -10%, #1d1730, #0c0a14 70%); }
+.stage.gp .dclock.low, .stage.gp .dclock.over { color: var(--gold); }
+.stage.gp .dr-s { color: var(--le-navy-3); }

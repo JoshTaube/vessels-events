@@ -45,7 +45,7 @@
     <button class="go" id="goBtn"><span class="gotxt">GO</span><kbd>Space</kbd></button>
     <div class="status" id="status" aria-live="polite"></div>
     <div class="backrow"><button class="tbtn sm" id="backBtn">← Back one cue <kbd>Shift+⌫</kbd></button></div>
-    <div class="card hostmirror">
+    <div class="card hostmirror" id="hostCard">
       <div class="lbl">Host view <span class="quiet">mirror</span><span class="hvst" id="hvSt"></span></div>
       <div class="phone"><div class="hv-cue" id="hvCue"></div><div class="hv-line" id="hvLine"></div><div class="hv-next" id="hvNext"></div><div class="hv-timer" id="hvTimer" data-timer></div></div>
       <div class="hvurl" id="hvUrl"></div>
@@ -71,6 +71,18 @@
   </section>
 
   <section class="colC">
+    <!-- Lesser Evil's debate night: the round, what GO does, the buttons for this moment, the topics, the pool -->
+    <div class="card debate hidden" id="dbCard">
+      <div class="lbl">The debates <span class="quiet" id="dbRound"></span></div>
+      <button class="gstep" id="dbStep"><span class="gk">GO</span><b id="dbStepTxt"></b><kbd>Space</kbd></button>
+      <div class="dbnow" id="dbNow"></div>
+      <div class="dbacts" id="dbActs"></div>
+      <div class="dbsec"><div class="ptitle">Topic <span class="quiet" id="dbTopicN"></span></div><div class="dbtopics" id="dbTopics"></div></div>
+      <div class="dbsec"><div class="ptitle">Debaters in the draw <span class="quiet" id="dbPoolN"></span>
+        <span class="dball"><button class="tbtn sm" data-all="1">All</button><button class="tbtn sm" data-all="0">None</button></span></div>
+        <div class="chips dbpool" id="dbPool"></div>
+        <div class="hint">Untick anyone who isn’t here. The draw goes through everyone before anyone debates twice.</div></div>
+    </div>
     <div class="card game" id="gameCard">
       <div class="lbl"><span id="gName">The game</span> <span class="quiet" id="gRoom"></span><span class="net" id="gNet"></span></div>
       <div class="gmode" id="gMode"><button data-mode="manual">Manual</button><button data-mode="auto">Auto</button><button data-hold="1" id="gHold">Hold</button><kbd>A</kbd><kbd>H</kbd></div>
@@ -96,7 +108,7 @@
       <div class="pad" id="pad"></div>
       <div class="picker hidden" id="picker"><div class="ptitle" id="pickTitle"></div><div class="chips" id="pickChips"></div></div>
     </div>
-    <div class="card checkin">
+    <div class="card checkin" id="checkinCard">
       <div class="lbl">Cast check-in <span class="quiet" id="ciCount"></span></div>
       <div class="seats" id="seats"></div>
       <div class="hint">A seat lights when its phone enters the cast code (a dim ring: the phone has gone quiet). Click a seat to mark it by hand, for a dead phone.</div>

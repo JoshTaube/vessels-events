@@ -60,6 +60,35 @@ What Phase 2 does:
 - **No Scholar** on event nights: their power is a second vote, and the cast doesn't vote. A full table of 12 is
   Demon, Priest, Nun, Anointed, Vanquisher and seven Townsfolk. (Production keeps its Scholar.)
 
+## Lesser Evil's debate night
+
+A night of Lesser Evil on its own (`shows/lesser-evil-night/show.json`), in green and purple (`"palette": "green-purple"`)
+instead of red and blue, made of rounds of 2 v 2 and decided by the
+room's cheers. It needs no cast, no phones and no internet: the launcher runs it offline, with no QR on screen.
+
+- **Before the show**, type the debaters into `debate.names` in the show file. The topics are production's hard and
+  absurd Lesser Evil motions (`debate.topics`). Add, cut or reword them in the same file.
+- **The debate cue (301)**: the debate card on the right of the console runs it, and Space does the next step.
+  1. **Draw:** four names from the ticked pool, in two random pairs. Everyone goes once before anyone goes twice;
+     spare seats go to repeats, at random. Untick anyone who isn't here; **Redraw** swaps the four before the toss.
+  2. **Topic:** pick one on the card, then **Reveal**. Used topics are greyed out but can still be picked.
+  3. **Coin toss:** a gold coin with a pair's names on each face lands on the winners. Tap **For** or **Against**
+     for them.
+  4. **Sides:** For is green on the left, Against is purple on the right, always.
+  5. **Speeches:** green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (`debate.times`).
+     5 (S5) adds 30 s, and the card can add 15 s or restart the clock.
+  6. **Cheer:** "Who made the more compelling argument?" Tap **Green wins** or **Purple wins** (tap the other to
+     change it).
+  7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
+     After that, Space moves on to the next cue.
+- **The music plays itself** (`debate.music`): the main theme / lobby bed from the draw, the 2v2 bed from the first
+  speech, the lobby again once a winner is crowned, and the champion music under the final results. **The sounds**
+  (`debate.sounds`) play on the topic, the coin, a speaker's time running out and the winner.
+
+```
+npm.cmd start -- --show=shows/lesser-evil-night/show.json
+```
+
 ## Run it
 
 ```

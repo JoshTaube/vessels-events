@@ -20,7 +20,10 @@
   // the VESSELS wordmark (production art, Cinzel if it's missing) and the Lesser Evil logo
   const wordmark = (h) => `<div class="wordmark" style="height:${h}px"><img src="${ASSET}vessels-wordmark.png" alt="VESSELS"
       onerror="this.outerHTML='&lt;span class=&quot;wm-text&quot; style=&quot;font-size:${Math.round(h * 0.72)}px&quot;&gt;VESSELS&lt;/span&gt;'"></div>`;
-  const leLogo = (h) => `<div class="lelogo" style="height:${h}px"><img src="${ASSET}lesser_evil_logo.svg" alt="Lesser Evil"></div>`;
+  // a show can wear Lesser Evil in green and purple instead of red and blue (show.palette "green-purple": the debate
+  // night, Josh 2026-12-11): the stage gets .gp (screens.css) and the logo its green and purple copy
+  let GP = false;
+  const leLogo = (h) => `<div class="lelogo" style="height:${h}px"><img src="${ASSET}lesser_evil_logo${GP ? '_gp' : ''}.svg" alt="Lesser Evil"></div>`;
   const brand = (le, h) => (le ? leLogo(Math.round(h * 0.9)) : wordmark(h));
   const coin = (p, size) => `<div class="coin" style="width:${size}px;height:${size}px">${p.photoUrl ? `<img src="${esc(p.photoUrl)}" alt="">`
       : `<span class="ini" style="font-size:${Math.round(size * 0.42)}px">${esc((p.name || '?').charAt(0).toUpperCase())}</span>`}</div>`;
@@ -91,6 +94,59 @@
   // the room's checklist, which can't show an audience choosing between suspects. The verdict after it is the game's.
   const cvVote = (p) => { const lv = p.live && p.live.vote; return lv && lv.auto && lv.game === 'cv' && (lv.state !== 'closed' || (lv.revealAt && p.now < lv.revealAt)) ? lv : null; };
 
+  // LESSER EVIL'S DEBATE NIGHT (Josh, 2026-12-11; the rounds are src/debate.js). Two pairs, a topic, a coin, For in
+  // green on the left and Against in purple on the right (always), four timed speeches, the room cheers, the
+  // operator crowns a side. Final results: every round's topic, its winners and the side they won on.
+  const TOSS_MS = 3200;   // = Debate.TOSS_MS: the coin's flight; it lands on the toss winners' face
+  const SIDE = { for: { cls: 'green', word: 'For' }, against: { cls: 'purple', word: 'Against' } };
+  const PART = ['Opening', 'Opening', 'Closing', 'Closing'];
+  const both = (ns) => (ns || []).map(esc).join(' <i>&amp;</i> ');
+  const dpair = (ns) => `<div class="dpair">${(ns || []).map((n) => `<b>${esc(n)}</b>`).join('<i>&amp;</i>')}</div>`;
+  function debateHTML(p, cue, le) {
+    const d = (p.state && p.state.debate) || { phase: 'ready', round: 0 }, sc = cue.screen || {};
+    const kick = (t) => `<div class="kick">${esc(t)}</div>`;
+    const R = `Round ${d.round}`;
+    const topic = (cls) => (d.topic ? `<div class="dtopic${cls ? ' ' + cls : ''}">${esc(d.topic)}</div>` : '');
+    const pairs = (cls) => `<div class="dpairs${cls ? ' ' + cls : ''}">${dpair(d.pairs[0])}<div class="dvs">vs</div>${dpair(d.pairs[1])}</div>`;
+    switch (d.phase) {
+      case 'drawn': return scr('debate drawn', le, `${kick(R)}<h2>The debaters</h2>${pairs()}`);
+      case 'topic': return scr('debate topic', le, `${kick(R + ' · the topic')}${topic('big')}${pairs('small')}`);
+      case 'toss': {
+        // a negative delay picks the flight up where it is (a redraw mid-air); after it, the coin rests on its face
+        const t = Math.max(0, p.now - d.toss.at), w = d.toss.winner;
+        return scr('debate toss', le, `${kick(R + ' · the coin toss')}${topic('top')}
+          <div class="dcoinbox" style="animation-delay:-${t}ms"><div class="dcoin" style="--end:${1800 + (w ? 180 : 0)}deg;animation-delay:-${t}ms">
+            <div class="dface f0">${dpair(d.pairs[0])}</div><div class="dface f1">${dpair(d.pairs[1])}</div></div></div>
+          <div class="dcall" style="animation-delay:${Math.max(0, TOSS_MS - t)}ms"><b>${both(d.pairs[w])}</b> win the toss<span>For or against?</span></div>`);
+      }
+      case 'sides': case 'speech': case 'cheer': case 'won': {
+        const sp = d.phase === 'speech' && d.speech, live = sp ? (sp.n % 2 ? 'against' : 'for') : null;
+        const side = (k) => {
+          const names = d.pairs[d.sides[k]], s = SIDE[k];
+          const cls = ['dside', s.cls, live === k ? 'live' : live ? 'dim' : '', d.phase === 'won' ? (d.winner === k ? 'win' : 'dim') : ''].filter(Boolean).join(' ');
+          const clock = live === k ? `<div class="dpart">${PART[sp.n]}</div><div class="dclock" data-debate-end="${sp.start + sp.secs * 1000}">${clockOf(sp.start + sp.secs * 1000 - p.now)}</div>` : '';
+          const badge = d.phase === 'won' && d.winner === k ? '<div class="dwin">Winner</div>' : '';
+          return `<div class="${cls}">${badge}<div class="dlab">${s.word}</div><div class="dnames">${names.map((n) => `<b>${esc(n)}</b>`).join('')}</div>${clock}</div>`;
+        };
+        const foot = d.phase === 'cheer' ? '<div class="dask">Who made the more compelling argument?<span>Make some noise</span></div>'
+          : d.phase === 'won' ? `<div class="dresult ${SIDE[d.winner].cls}"><b>${both(d.pairs[d.sides[d.winner]])}</b> win the round</div>`
+          : d.phase === 'sides' ? '<div class="dnote">For speaks first</div>' : '';
+        return scr('debate board ' + d.phase, le, `${kick(R)}${topic('top')}<div class="dboard">${side('for')}${side('against')}</div>${foot}`);
+      }
+      case 'final': {
+        const h = d.history || [];
+        const rows = h.map((x) => { const s = SIDE[x.winner]; return `<li><span class="dr-n">${x.round}</span><span class="dr-t">${esc(x.topic)}</span>`
+          + `<span class="dr-w ${s.cls}">${both(x[x.winner])}</span><span class="dr-s ${s.cls}">${s.word}</span></li>`; }).join('');
+        return scr('debate final', le, `${kick(sc.kicker || 'Lesser Evil')}<h2>${esc(sc.recapTitle || 'Tonight’s winners')}</h2>
+          ${h.length ? `<ol class="drecap${h.length > 7 ? ' tight' : ''}${h.length > 10 ? ' two' : ''}">${rows}</ol>` : '<div class="sub">No rounds decided tonight</div>'}`);
+      }
+      default:   // before the first draw, and between rounds before the next one
+        return scr('debate ready', le, `${le ? leLogo(170) : ''}${kick(d.round ? `Round ${d.round + 1}` : (sc.kicker || 'Lesser Evil'))}
+          <h2>${esc(d.round ? 'Who’s up next?' : (sc.title != null ? sc.title : cue.title))}</h2>${sc.subtitle && !d.round ? `<div class="sub">${esc(sc.subtitle)}</div>` : ''}`);
+    }
+  }
+  const clockOf = (ms) => (ms > 0 ? clock(ms) : 'Time');
+
   function screenHTML(p) {
     const show = p.show, v = p.view || {}, cue = v.current, st = p.state || {};
     if (!cue) return '<div class="scr black"></div>';   // standing by: the projector stays dark until the first GO
@@ -102,6 +158,7 @@
     const kick = (t) => (t ? `<div class="kick">${esc(t)}</div>` : '');
     switch (sc.type) {
       case 'menu-loop': return loop(show, sc.tagline, le);
+      case 'debate': return debateHTML(p, cue, le);
       case 'title': {
         // screen.winner "le": Lesser Evil's champion, face and name, once the race has crowned one
         const w = sc.winner === 'le' && p.live && p.live.leWinner, wc = w && (show.cast || []).find((c) => c.id === w.cast_id);
@@ -201,11 +258,14 @@
   function render(stage, p) {
     const st = p.state || {}, v = p.view || {};
     const key = JSON.stringify([v.current && v.current.id, v.current && v.current.round, st.games, st.started, st.safety, st.checkedIn, st.qr,
-      st.timer && st.timer.secs, p.show && p.show.fingerprint, p.show && p.show.audience && p.show.audience.url,
-      p.show && p.show.cast && p.show.cast.map((c) => c.name + c.photoUrl), st.phones, voteKey(p), p.live && p.live.leWinner, p.live && p.live.mvp]);
+      st.timer && st.timer.secs, p.show && p.show.fingerprint, p.show && p.show.palette, p.show && p.show.audience && p.show.audience.url,
+      p.show && p.show.cast && p.show.cast.map((c) => c.name + c.photoUrl), st.phones, voteKey(p), p.live && p.live.leWinner, p.live && p.live.mvp,
+      v.current && v.current.screen && v.current.screen.type === 'debate' ? st.debate : null]);
     stage._p = p;
     if (stage._key === key) return tick(stage);
     stage._key = key;
+    GP = !!(p.show && p.show.palette === 'green-purple');
+    stage.classList.toggle('gp', GP);
     stage.innerHTML = `<div class="layer show">${screenHTML(p)}</div><div class="layer top">${safetyHTML(p)}</div><div class="layer qrl">${cornerHTML(p)}</div>`;
     stage.classList.toggle('held', !!(st.safety && st.safety.full));
   }
@@ -213,6 +273,7 @@
     const p = stage._p, t = p && p.state && p.state.timer;
     const now = Date.now();
     stage.querySelectorAll('[data-vote-open]').forEach((el) => el.classList.toggle('cue', voteCue(+el.dataset.voteOpen, now)));
+    stage.querySelectorAll('[data-debate-end]').forEach((el) => { const l = +el.dataset.debateEnd - now, txt = clockOf(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); el.classList.toggle('over', l <= 0); });
     stage.querySelectorAll('[data-vote-end]').forEach((el) => { const l = +el.dataset.voteEnd - Date.now(), txt = clock(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); });
     // a closed vote's reveal time passing redraws it with the bars and the winner
     const lv = p && p.live && p.live.vote;
@@ -223,5 +284,5 @@
     const left = t.start + t.secs * 1000 - Date.now();
     stage.querySelectorAll('[data-timer]').forEach((el) => { const txt = clock(left); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', left < 10000); });
   }
-  window.VesselsScreens = { render, tick, clock, esc, isLE, voteCue, VOTE_CUE_MS };
+  window.VesselsScreens = { render, tick, clock, esc, isLE, voteCue, VOTE_CUE_MS, TOSS_MS };
 })();

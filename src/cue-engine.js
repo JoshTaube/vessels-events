@@ -8,6 +8,7 @@
 // Safety cues (S1-S6) sit on top of the show and never move it. S1-S3 take over the projector until cleared; S4 is a
 // lower-third that can hold several names; S5 adds time to the running timer; S6 asks for names to be re-entered.
 'use strict';
+const Debate = require('./debate.js');
 
 const SAFETY = {
   S1: { id: 'S1', key: '1', label: 'Hold', kind: 'full', desc: 'Branded hold loop on the projector' },
@@ -48,6 +49,7 @@ function initial(show, now) {
     qr: true,                     // the audience QR in the projector's corner
     lastGo: 0,
     flash: null,                  // a short note for the console {text, at}
+    debate: Debate.initial(),     // Lesser Evil's debate night (src/debate.js): the rounds, the pool, the results
     log: [{ t: now, a: 'load' }],
   };
 }
@@ -108,7 +110,7 @@ const log = (s, entry) => { s.log.push(entry); if (s.log.length > LOG_MAX) s.log
 const note = (s, text, now) => { s.flash = { text, at: now }; };
 
 // One action in, the next state out (a new object; the old one is untouched). Refusals come back as {state, error}.
-function reduce(show, state, action, now) {
+function reduce(show, state, action, now, rng) {
   const s = clone(state);
   const fail = (error) => ({ state, error });
   switch (action.type) {
@@ -166,6 +168,14 @@ function reduce(show, state, action, now) {
         const r = s.safety.reconnecting;
         if (r.includes(name)) r.splice(r.indexOf(name), 1); else r.push(name);
       } else if (def.id === 'S5') {
+        // a debate speech on a debate cue: its clock gets the time
+        const dc = cueAt(show, s.i);
+        if (s.started && dc && dc.screen && dc.screen.type === 'debate' && s.debate && s.debate.phase === 'speech') {
+          const r = Debate.reduce(show, s.debate, { op: 'extend', secs: action.secs || EXTEND_SECS }, now, rng);
+          s.debate = r.state; note(s, r.error || r.flash, now);
+          log(s, { t: now, a: 'safety', id: def.id });
+          return { state: s };
+        }
         if (!s.timer) return fail('Nothing is timing right now');
         s.timer.secs += action.secs || EXTEND_SECS;
         note(s, `+${action.secs || EXTEND_SECS} s`, now);
@@ -201,6 +211,14 @@ function reduce(show, state, action, now) {
       log(s, { t: now, a: 'qr', on: s.qr });
       return { state: s };
     }
+    case 'debate': {   // a step of the debate night (src/debate.js): the console's debate card, GO on a debate cue
+      const r = Debate.reduce(show, s.debate, action, now, rng);
+      if (r.error) return fail(r.error);
+      s.debate = r.state;
+      if (r.flash) note(s, r.flash, now);
+      if (action.op !== 'pool' && action.op !== 'pool-all') log(s, { t: now, a: 'debate', op: action.op, round: s.debate.round });
+      return { state: s };
+    }
     case 'reset': return { state: initial(show, now) };
     default: return fail(`Unknown action ${action.type}`);
   }
@@ -224,7 +242,8 @@ function view(show, s, now) {
         auto: max === null ? 'loop' : done < max ? 'loop' : 'exit', armed: s.arm, done, max };
     })() : null,
     timerLeft: t,
-    checkedIn: show.cast.filter((p) => isIn(s, p.id)).length,
+    checkedIn: (show.cast || []).filter((p) => isIn(s, p.id)).length,
+    debate: show.debate ? Debate.view(show, s.debate, now) : null,
   };
 }
 
