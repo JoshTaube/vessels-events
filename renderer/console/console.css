@@ -544,3 +544,21 @@ body.solo #board, body.solo .keys, body.solo #rail { display: none !important; }
 .pop.tpadd .tarow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .pop.tpadd .tacopy { display: inline-block; width: auto; height: 40px; padding: 0 14px; border-radius: 10px; font: 700 13px var(--ui); text-align: center; color: var(--text-2); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .pop.tpadd .tacopy:hover { color: #fff; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--violet); }
+/* ＋ Topic: tonight's list, to edit (✎) or remove (✕, twice) */
+.pop.tpadd .tacancel { display: inline-block; width: auto; margin-right: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 700; color: var(--text-2); background: var(--panel-2); text-align: center; }
+.pop.tpadd .tacancel.hidden { display: none; }
+.tplist { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line-2); display: grid; gap: 8px; }
+.tplh { font-weight: 700; font-size: 13px; color: var(--text); }
+.tplh span { margin-left: 6px; font-weight: 400; color: var(--mute, #9a93a8); }
+.tlrows { max-height: 300px; overflow-y: auto; display: grid; gap: 2px; padding-right: 4px; }
+.tlrow { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 4px 4px 4px 10px; border-radius: 8px; }
+.tlrow:hover { background: var(--panel-2); }
+.tlrow.used > span { color: var(--mute, #9a93a8); }
+.tlrow.ed { background: rgba(176,123,255,.14); box-shadow: inset 0 0 0 1px var(--violet); }
+.tlrow > span { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlrow > span i { margin-right: 6px; font-style: normal; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute, #9a93a8); }
+.tlrow > em { grid-column: 2 / 4; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold, #e8c46a); padding: 0 8px; }
+.pop.tpadd .tlrow button { display: inline-block; width: auto; min-width: 32px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; text-align: center; color: var(--text-2); background: transparent; }
+.pop.tpadd .tlrow button:hover { color: #fff; background: rgba(255,255,255,.08); }
+.pop.tpadd .tlrow button.tldel.armed { color: #fff; background: #c8334a; font-weight: 700; }
+.tlnone { padding: 8px 10px; font-size: 13px; color: var(--mute, #9a93a8); }

@@ -50,6 +50,7 @@
     $('empty').classList.add('hidden'); $('board').classList.remove('hidden');
     $('showName').textContent = show.name;
     $('tpAdd').classList.toggle('hidden', !show.debate);   // ＋ Topic: debate nights only
+    renderTopicList(p);
     document.body.classList.toggle('gp', show.palette === 'green-purple');   // Lesser Evil in green and purple
     $('showMeta').textContent = [show.date, show.venue].filter(Boolean).join(' · ');
     const curSeg = v.current ? v.current.id.charAt(0) : '0';
@@ -720,16 +721,52 @@
   document.addEventListener('click', () => $('menuPop').classList.add('hidden'));
   // ＋ Topic: add a topic any time (it stays open while you type; Esc or a click outside closes it)
   const taClose = () => $('tpAddPop').classList.add('hidden');
-  $('tpAddBtn').onclick = (e) => { e.stopPropagation(); const pop = $('tpAddPop'); pop.classList.toggle('hidden'); if (!pop.classList.contains('hidden')) $(($('taQ').value || $('taFor').value) ? 'taFor' : 'taQ').focus(); };
+  $('tpAddBtn').onclick = (e) => { e.stopPropagation(); const pop = $('tpAddPop'); pop.classList.toggle('hidden'); if (!pop.classList.contains('hidden')) { renderTopicList(); $(($('taQ').value || $('taFor').value) ? 'taFor' : 'taQ').focus(); } };
   $('tpAddPop').addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', taClose);
-  const taAdd = async () => {
-    const r = await send({ type: 'add-topic', question: $('taQ').value, for: $('taFor').value, against: $('taAg').value });
-    if (r && r.ok) { ['taQ', 'taFor', 'taAg'].forEach((id) => { $(id).value = ''; }); $('taQ').focus(); }
+  // the form adds a topic, or (✎ on one in the list) saves changes to it
+  var taEditing = null, tlArmed = null, tlLast = null;   // (var: render() may call the list before this line runs)
+  const taForm = (t) => {
+    taEditing = t ? t.text : null;
+    $('taQ').value = t ? t.q || '' : ''; $('taFor').value = t ? t.text : ''; $('taAg').value = t ? t.against || '' : '';
+    $('taHead').innerHTML = t ? 'Edit a topic <span>saved for tonight and after a restart (the show file isn’t touched)</span>' : 'Add a topic <span>goes on the list now; this round carries on</span>';
+    $('taAdd').textContent = t ? 'Save changes' : 'Add to the list';
+    $('taCancel').classList.toggle('hidden', !t);
   };
+  const taAdd = async () => {
+    const body = { question: $('taQ').value, for: $('taFor').value, against: $('taAg').value };
+    const r = await send(taEditing ? Object.assign({ type: 'edit-topic', text: taEditing }, body) : Object.assign({ type: 'add-topic' }, body));
+    if (r && r.ok) { taForm(null); $('taQ').focus(); }
+  };
+  $('taCancel').onclick = () => { taForm(null); $('taQ').focus(); };
+  // tonight's topics: search, ✎ to edit, ✕ twice to remove (the one in play this round can't be changed)
+  function renderTopicList(p) {
+    if (p) tlLast = p;
+    const pop = $('tpAddPop'); if (!tlLast || pop.classList.contains('hidden')) return;
+    const V = tlLast.view && tlLast.view.debate, d = tlLast.state && tlLast.state.debate; if (!V) return;
+    const live = d && ['drawn', 'topic', 'toss', 'sides', 'prep', 'speech', 'cheer'].includes(d.phase) ? d.topic : null;
+    const q = $('tlQ').value.trim().toLowerCase();
+    const rows = V.topics.filter((t) => !q || [t.text, t.q, t.against].some((x) => x && x.toLowerCase().includes(q)));
+    $('tlN').textContent = q ? `${rows.length} of ${V.topics.length}` : String(V.topics.length);
+    $('tlRows').innerHTML = rows.map((t) => { const lock = t.text === live, ed = t.text === taEditing;
+      return `<div class="tlrow${t.used ? ' used' : ''}${ed ? ' ed' : ''}"><span title="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.q || t.text)}</span>`
+        + (lock ? '<em>in play</em>' : `<button data-tledit="${esc(t.text)}" title="Edit">✎</button><button class="tldel${tlArmed === t.text ? ' armed' : ''}" data-tldel="${esc(t.text)}" title="Remove">${tlArmed === t.text ? 'Remove?' : '✕'}</button>`) + '</div>'; }).join('')
+      || '<div class="tlnone">No topics match</div>';
+  }
+  $('tlQ').addEventListener('input', () => { tlArmed = null; renderTopicList(); });
+  $('tlRows').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || !tlLast) return;
+    const V = tlLast.view && tlLast.view.debate;
+    if (b.dataset.tledit) { const t = V && V.topics.find((x) => x.text === b.dataset.tledit); if (t) { tlArmed = null; taForm(t); renderTopicList(); $('taFor').focus(); } return; }
+    if (b.dataset.tldel) {
+      if (tlArmed !== b.dataset.tldel) { tlArmed = b.dataset.tldel; renderTopicList(); return; }   // the first click asks
+      tlArmed = null; if (taEditing === b.dataset.tldel) taForm(null);
+      await send({ type: 'remove-topic', text: b.dataset.tldel });
+    }
+  });
   $('taAdd').onclick = taAdd;
   $('taCopy').onclick = () => { const a = $('taAg'); a.value = $('taFor').value; a.focus(); a.setSelectionRange(a.value.length, a.value.length); };   // then change a word
-  $('tpAddPop').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); taAdd(); } else if (e.key === 'Escape') { e.preventDefault(); taClose(); } e.stopPropagation(); });
+  $('tpAddPop').addEventListener('keydown', (e) => { if (e.key === 'Enter' && ['taQ', 'taFor', 'taAg'].includes(e.target.id)) { e.preventDefault(); taAdd(); } else if (e.key === 'Escape') { e.preventDefault(); if (taEditing) taForm(null); else taClose(); } e.stopPropagation(); });
   $('mOpen').onclick = () => send({ type: 'open-show' });
   $('openBtn').onclick = () => send({ type: 'open-show' });
   $('mReload').onclick = async () => { const r = await send({ type: 'reload-show' }); toast(r && r.ok ? 'Show file reloaded' : (r && r.error) || 'Couldn’t reload', !(r && r.ok)); };

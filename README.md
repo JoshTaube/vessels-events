@@ -92,7 +92,9 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
      Random are drawn. Untick anyone who isn't here. Before the toss, **Redraw at random** or **Choose the four** again.
      On the projector GO then puts the four up one at a time: left 1, left 2, VS, right 1, right 2 (each pops in).
   **＋ Topic** (top of the console, any time, even mid-debate) adds a topic to tonight's list without touching the round on
-  now; added topics are saved per show file (topics.json in the launcher's data folder) and come back on the next start.
+  now. Under the form, tonight's topics (with a search): **✎** loads one into the form to change it, **✕** (twice) takes it
+  off; the topic in play this round is locked until the round's over. Added, changed and removed topics are saved per show
+  file (topics.json in the launcher's data folder, never the show file itself) and come back on the next start.
   2. **Topic:** one is cued up at random with the draw (one not argued yet tonight); **↻** on it cues another, or choose
      one from the list (with a search). **Reveal** puts the question up; until then the projector stays on the four,
      whatever you pick. Used topics are greyed out but can still be picked. Or type **your own**: the question, what the For side says and what the Against side says (**Copy**
