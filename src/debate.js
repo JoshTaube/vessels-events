@@ -15,7 +15,7 @@
 'use strict';
 
 const TIMES = { opener: 30, closer: 60 };
-const TOSS_MS = 3200;   // the coin's flight on the projector; it lands on the winners' face
+const TOSS_MS = 5200;   // the toss on the projector (the light chase, 5.18 s); it ends on the winners
 const SPEECHES = [
   { side: 'for', part: 'opener', label: 'Green opener' },
   { side: 'against', part: 'opener', label: 'Purple opener' },
@@ -25,6 +25,9 @@ const SPEECHES = [
 const PHASES = ['ready', 'drawn', 'topic', 'toss', 'sides', 'speech', 'cheer', 'won', 'final'];
 
 const clean = (s) => String(s == null ? '' : s).trim();
+// A topic as the Against side says it: "should" becomes "should not" (or must, can, will, is, are). The operator can
+// type their own wording instead (op "custom"); the speech screens show each side its own.
+const negate = (t) => { t = clean(t); const m = t.match(/\b(should|must|can|will|is|are)\b(?!\s+not\b)/i); return m ? t.slice(0, m.index + m[0].length) + ' not' + t.slice(m.index + m[0].length) : t; };
 // the show file's list: names (strings), topics (strings, or {text, bank})
 function names(show) {
   const seen = new Set(), out = [];
@@ -85,7 +88,7 @@ const record = (d) => {
 function newRound(show, d, rng) {
   const r = draw(show, d, rng);
   if (r.error) return r;
-  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, toss: null, sides: null, speech: null, winner: null });
+  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
   play(d);
   return {};
 }
@@ -144,8 +147,16 @@ function reduce(show, state, action, now, rng) {
       if (!['drawn', 'topic'].includes(d.phase)) return fail('The topic is set once the coin is tossed');
       const t = topics(show).find((x) => x.text === action.text);
       if (!t) return fail('No such topic');
-      d.topic = t.text;
+      d.topic = t.text; d.against = clean(t.against) || negate(t.text); d.custom = false;
       return ok(d.phase === 'topic' ? 'Topic changed on the projector' : 'Topic picked: Reveal puts it up');
+    }
+    case 'custom': {   // the operator's own topic: the For wording, and the Against wording (blank: worked out from For)
+      if (!['drawn', 'topic'].includes(d.phase)) return fail('The topic is set once the coin is tossed');
+      const f = clean(action.for), a = clean(action.against);
+      if (!f) return fail('Type the topic first');
+      if (f.length > 120 || a.length > 120) return fail('Keep the topic under 120 characters');
+      d.topic = f; d.against = a || negate(f); d.custom = true;
+      return ok(d.phase === 'topic' ? 'Your topic is on the projector' : 'Your topic is set: Reveal puts it up');
     }
     case 'reveal': {
       if (d.phase !== 'drawn') return fail(d.phase === 'topic' ? 'The topic is already up' : 'Draw the four first');
@@ -234,4 +245,4 @@ function view(show, d, now) {
   };
 }
 
-module.exports = { TIMES, TOSS_MS, SPEECHES, PHASES, initial, reduce, view, next, names, topics, timesOf };
+module.exports = { negate, TIMES, TOSS_MS, SPEECHES, PHASES, initial, reduce, view, next, names, topics, timesOf };

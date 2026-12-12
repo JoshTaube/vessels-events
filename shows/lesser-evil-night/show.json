@@ -17,27 +17,14 @@
       }
     },
     {
-      "id": "201",
-      "title": "Welcome",
-      "music": 1,
-      "say": "Good evening, and welcome to Lesser Evil!",
-      "screen": {
-        "type": "title",
-        "logo": true,
-        "kicker": "Live",
-        "subtitle": "Two against two. You decide.",
-        "theme": "lesser-evil"
-      }
-    },
-    {
       "id": "210",
       "title": "How it works",
       "say": "Two against two. One side is for it, one side is against it. You cheer for the better argument.",
       "screen": {
         "type": "card",
         "kicker": "How it works",
-        "title": "Two against two",
-        "body": "One pair argues for it. One pair argues against it. You cheer for the more compelling argument.",
+        "title": "Four debaters, two teams",
+        "body": "Two argue for the motion. Two argue against it.\n\nThe audience decides the Lesser Evil.",
         "theme": "lesser-evil"
       }
     },
@@ -49,7 +36,8 @@
         "type": "debate",
         "kicker": "Lesser Evil",
         "title": "Let the debates begin",
-        "theme": "lesser-evil"
+        "theme": "lesser-evil",
+        "subtitle": "The first four debaters are about to be drawn."
       }
     },
     {

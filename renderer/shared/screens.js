@@ -97,7 +97,7 @@
   // LESSER EVIL'S DEBATE NIGHT (Josh, 2026-12-11; the rounds are src/debate.js). Two pairs, a topic, a coin, For in
   // green on the left and Against in purple on the right (always), four timed speeches, the room cheers, the
   // operator crowns a side. Final results: every round's topic, its winners and the side they won on.
-  const TOSS_MS = 3200;   // = Debate.TOSS_MS: the coin's flight; it lands on the toss winners' face
+  const TOSS_MS = 5200;   // = Debate.TOSS_MS: the toss (the light chase; the old coin lands at 3.2 s)
   const SIDE = { for: { cls: 'green', word: 'For' }, against: { cls: 'purple', word: 'Against' } };
   const PART = ['Opening', 'Opening', 'Closing', 'Closing'];
   const both = (ns) => (ns || []).map(esc).join(' <i>&amp;</i> ');
@@ -147,12 +147,129 @@
   }
   const clockOf = (ms) => (ms > 0 ? clock(ms) : 'Time');
 
+  // ---------------------------------------------------------------------------------------------
+  // LESSER EVIL IN GREEN AND PURPLE: Claude Design's projector screens (2026-12-12; the styles are
+  // renderer/shared/le-debate.css, all under .led). Every Lesser Evil screen of a show with palette "green-purple"
+  // (the debate night) is drawn here, the safety cards too. The light chase replaces the coin; on a speech the topic
+  // reads the speaker's way ("should" for For, "should not" for Against) and the whole screen takes their colour.
+  const LED_LOGO = (size) => `<img class="logo-img${size ? ' logo--' + size : ''}" src="${ASSET}lesser-evil-logo-anim.svg" alt="Lesser Evil">`;
+  const led = (cls, anim, inner) => `<div class="led"><main class="screen screen--${cls} anim-in ${anim}"><div class="edge edge--top"></div><div class="edge edge--bottom"></div>${inner}</main></div>`;
+  const ledStage = (cls, inner) => led(cls, 'anim-stage', `<div class="stage">${inner}</div>`);
+  const longer = (ns, n) => (ns || []).some((x) => String(x).length > n);
+  const ledPair = (ns) => `<span class="pair">${(ns || []).map(esc).join(' <span class="amp">&amp;</span> ')}</span>`;
+  // a card's words: "for" green, "against" purple, "Lesser Evil" gold; a blank line in the show file is a break
+  const ledWords = (t) => esc(t).replace(/\b(for)\b/gi, '<span class="w-for">$1</span>').replace(/\b(against)\b/gi, '<span class="w-against">$1</span>')
+    .replace(/\b(Lesser Evil)\b/g, '<span style="color: var(--gold)">$1</span>').replace(/\n/g, '<br>');
+  const BADGE = '<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"></path></svg><span>Winner</span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"></path></svg></div>';
+  // The topic as one side says it, with the words that are that side's own lit in its colour: "should" (For) and
+  // "should not" (Against). Where one wording only adds words, the word before them lights on both sides.
+  function ledStance(mine, other, side) {
+    if (!other || mine === other) return esc(mine);
+    const a = mine.split(/\s+/), b = other.split(/\s+/), same = (x, y) => x.toLowerCase() === y.toLowerCase();
+    let i = 0; while (i < a.length && i < b.length && same(a[i], b[i])) i++;
+    let j = 0; while (j < Math.min(a.length, b.length) - i && same(a[a.length - 1 - j], b[b.length - 1 - j])) j++;
+    let s = i; const e = a.length - j;
+    if ((s >= e || i >= b.length - j) && s > 0) s--;
+    if (s >= e) return esc(mine);
+    return [a.slice(0, s).join(' '), `<span class="stance stance--${side}">${esc(a.slice(s, e).join(' '))}</span>`, a.slice(e).join(' ')]
+      .map((x, k) => (k === 1 ? x : esc(x))).filter(Boolean).join(' ');
+  }
+  const ledHead = (html, top) => `<header class="round-head"${top ? ` style="top: ${top}px; position: absolute"` : ''}><p class="topic">${html}</p></header>`;
+  const faceoff = (pairs, extra) => `<div class="faceoff${extra ? ' chase' : ''}">${pairs.map((ns, k) =>
+    `<div class="faceoff__pair faceoff__pair--${k ? 'b' : 'a'}${longer(ns, 7) ? ' faceoff__pair--long' : ''}${extra ? ' ' + extra[k] : ''}"${extra && extra.style ? ` style="${extra.style}"` : ''}>`
+    + ns.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${esc(n)}</div></div>`).join('') + '</div>').join('')}<div class="faceoff__vs faceoff__vs--plain"><span>VS</span></div></div>`;
+  const sidesCol = (k, ns, meter) => `<div class="sides__col sides__col--${k}${longer(ns, 7) ? ' sides__col--long' : ''}"><div class="sides__label">${k === 'for' ? 'For' : 'Against'}</div>`
+    + ns.map((n) => `<div class="sides__box"><div class="sides__name">${esc(n)}</div></div>`).join('') + (meter ? `<div class="meter">${'<i></i>'.repeat(14)}</div>` : '') + '</div>';
+
+  function ledDebate(p, cue) {
+    const d = (p.state && p.state.debate) || { phase: 'ready', round: 0 }, sc = cue.screen || {}, V = (p.view && p.view.debate) || {};
+    const side = (k) => d.pairs[d.sides[k]];
+    switch (d.phase) {
+      case 'drawn': return led('the-debaters', 'anim-reveal', faceoff(d.pairs));
+      case 'topic': return led('the-topic', 'anim-topic', `<div class="stage"><div class="gap-m"></div>
+        <p class="motion"><span class="motion__q">“</span>${esc(d.topic)}<span class="motion__q">”</span></p><div class="gap-l"></div>
+        <div class="tvs">${d.pairs.map((ns, k) => `${k ? '<div class="tvs__vs">VS</div>' : ''}<div class="tvs__pair${longer(ns, 7) ? ' tvs__pair--long' : ''}">${ns.map((n) => `<div class="tvs__box"><div class="tvs__name">${esc(n)}</div></div>`).join('')}</div>`).join('')}</div></div>`);
+      case 'toss': {
+        const w = d.toss.winner, landed = V.tossLanded || p.now - d.toss.at >= TOSS_MS - 200;
+        if (!landed) {   // the chase lands on --second: the winners. A redraw mid-chase picks it up where it is
+          const roles = w ? ['chase__pair--first', 'chase__pair--second'] : ['chase__pair--second', 'chase__pair--first'];
+          roles.style = `animation-delay:-${Math.max(0, p.now - d.toss.at)}ms`;
+          return led('light-chase', 'anim-chase', ledHead(esc(d.topic)) + faceoff(d.pairs, roles) + '<div class="footline"><div class="footline__shout">Who picks the side?</div></div>');
+        }
+        return led('chase-result', 'anim-chosen', ledHead(esc(d.topic)) + faceoff(d.pairs, w ? ['is-off', 'is-won'] : ['is-won', 'is-off'])
+          + `<div class="footline"><div class="verdict verdict--gold">${ledPair(d.pairs[w])}<em>win the toss</em></div><div class="footline__shout">For or against?</div></div>`);
+      }
+      case 'sides': return led('sides-taken', 'anim-sides2', ledHead(esc(d.topic), 160)
+        + `<div class="sides">${sidesCol('for', side('for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'))}</div><div class="footline"></div>`);
+      case 'speech': {
+        const sp = d.speech, k = sp.n % 2 ? 'against' : 'for', ns = side(k), end = sp.start + sp.secs * 1000, left = end - p.now;
+        const mine = k === 'for' ? d.topic : (d.against || d.topic), other = k === 'for' ? d.against : d.topic;
+        const low = left < 10000, zero = left <= 0, pct = Math.max(0, Math.min(100, (left / (sp.secs * 1000)) * 100));
+        return led(`${k}-${sp.n < 2 ? 'opening' : 'closing'}`, 'anim-light anim-timeup', ledHead(ledStance(mine, other, k), 130)
+          + `<div class="versus versus--solo"><section class="side side--${k} is-lit is-speaking${zero ? ' is-time-up' : ''}" data-led-end="${end}" data-led-total="${sp.secs * 1000}">
+            <div class="side__names${longer(ns, 8) ? ' side__names--long' : ''}">${ns.map((n) => `<span>${esc(n)}</span>`).join('')}</div>
+            <div class="side__phase" style="width: 620px; height: 93px; font-size: 42px">${sp.n < 2 ? 'OPENING' : 'CLOSING'} STATEMENT</div>
+            <div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>
+            <div class="timebar${low ? ' is-low' : ''}"><div class="timebar__fill" style="width: ${pct.toFixed(1)}%"></div></div></section></div>`);
+      }
+      case 'cheer': return led('the-room-decides', 'anim-sides2 anim-decide', ledHead(esc(d.topic), 122)
+        + `<div class="sides sides--decide">${sidesCol('for', side('for'), true)}<div class="noise"><div class="noise__wave"></div><div class="noise__wave"></div><div class="noise__wave"></div><div class="noise__text">Make<br>some<br>noise</div></div>${sidesCol('against', side('against'), true)}</div>
+          <div class="footline"><div class="footline__q">Who made the more compelling argument?</div></div>`);
+      case 'won': {
+        const sec = (k) => `<section class="side side--${k} ${d.winner === k ? 'is-lit is-winner' : 'is-dim'}">${d.winner === k ? BADGE : ''}<div class="side__label">${k === 'for' ? 'For' : 'Against'}</div>`
+          + `<div class="side__names${longer(side(k), 8) ? ' side__names--long' : ''}">${side(k).map((n) => `<span>${esc(n)}</span>`).join('')}</div></section>`;
+        return led(`winner-${d.winner}`, 'anim-winner', ledHead(esc(d.topic), 127) + `<div class="versus versus--short">${sec('for')}${sec('against')}</div>`
+          + `<div class="footline"><div class="verdict verdict--${d.winner}">${ledPair(side(d.winner))}<em>win the round</em></div></div>`);
+      }
+      case 'final': {
+        const h = d.history || [];
+        const rows = h.map((x) => `<div class="recap__row recap__row--${x.winner}"><div class="recap__num">${x.round}</div><div class="recap__topic">${esc(x.topic)}</div>`
+          + `<div class="recap__pair">${(x[x.winner] || []).map(esc).join(' <span class="amp">&amp;</span> ')}</div><div class="tag tag--${x.winner}">${x.winner === 'for' ? 'For' : 'Against'}</div></div>`).join('');
+        return led('final-results', 'anim-recap', `<header class="recap-head"><div class="kicker">${esc(sc.kicker || 'Lesser Evil')}</div><h1 class="title">${esc(sc.recapTitle || 'Tonight’s winners')}</h1></header>
+          <div class="recap${h.length <= 5 ? ' recap--roomy' : ''}">${rows}</div>`);
+      }
+      default:   // before the first draw
+        return ledStage('waiting-for-the-draw', `<div class="gap-m"></div><div class="gap-s"></div><h1 class="title title--lg">${esc(sc.title != null ? sc.title : cue.title)}</h1>`
+          + (sc.subtitle ? `<div class="gap-m"></div><p class="sub">${ledWords(sc.subtitle)}</p>` : ''));
+    }
+  }
+  function ledHTML(p, cue) {
+    const sc = cue.screen || {}, r = { round: cue.round, game: (p.state || {}).games };
+    const title = fill(sc.title != null ? sc.title : cue.title, r);
+    switch (sc.type) {
+      case 'menu-loop': return ledStage(String(cue.id).charAt(0) === '6' ? 'goodnight' : 'doors-open', `${LED_LOGO('xl')}${sc.tagline ? `<div class="gap-m"></div><p class="sub${String(cue.id).charAt(0) === '6' ? ' sub--lg' : ''}">${esc(sc.tagline)}</p>` : ''}`);
+      case 'debate': return ledDebate(p, cue);
+      case 'title': return ledStage('title', `${sc.logo ? LED_LOGO('xl') : ''}${sc.kicker ? `<div class="gap-m"></div><div class="kicker">${esc(fill(sc.kicker, r))}</div>` : ''}`
+        + `${sc.logo && sc.title == null ? '' : `<div class="gap-s"></div><h1 class="title title--lg">${esc(title)}</h1>`}${sc.subtitle ? `<div class="gap-m"></div><p class="sub">${ledWords(fill(sc.subtitle, r))}</p>` : ''}`);
+      case 'card': return ledStage('how-it-works', `<div class="gap-m"></div><div class="gap-s"></div><h1 class="title title--lg">${esc(title)}</h1>`
+        + (sc.body ? `<div class="gap-m"></div><p class="sub">${ledWords(fill(sc.body, r))}</p>` : ''));
+      default: return null;   // anything else keeps the usual Lesser Evil screen
+    }
+  }
+  function ledSafety(id) {
+    if (id === 'S1') return ledStage('hold', LED_LOGO('xl'));
+    if (id === 'S2') return ledStage('technical-difficulties', `${LED_LOGO('sm')}<div class="gap-l"></div><div class="kicker">One moment</div><div class="gap-s"></div><h1 class="title">Technical difficulties</h1><div class="gap-m"></div><p class="sub">Stay in your seats. The candidates will be right back.</p>`);
+    if (id === 'S3') return ledStage('be-right-back', `${LED_LOGO('sm')}<div class="gap-l"></div><div class="kicker">Hold that thought</div><div class="gap-s"></div><h1 class="title title--lg">Be right back</h1>`);
+    return '';
+  }
+  // the speech clock between redraws: the time, the bar, gold under 10 s, TIME and the gold ring at zero
+  function ledTick(stage, now) {
+    stage.querySelectorAll('[data-led-end]').forEach((sec) => {
+      const left = +sec.dataset.ledEnd - now, total = +sec.dataset.ledTotal || 1, low = left < 10000, zero = left <= 0;
+      const c = sec.querySelector('.clock'), bar = sec.querySelector('.timebar'), fillEl = sec.querySelector('.timebar__fill'), txt = clockOf(left);
+      if (c.textContent !== txt) c.textContent = txt;
+      c.classList.toggle('is-low', low); c.classList.toggle('is-zero', zero); bar.classList.toggle('is-low', low); sec.classList.toggle('is-time-up', zero);
+      fillEl.style.width = Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1) + '%';
+    });
+  }
+
   function screenHTML(p) {
     const show = p.show, v = p.view || {}, cue = v.current, st = p.state || {};
     if (!cue) return '<div class="scr black"></div>';   // standing by: the projector stays dark until the first GO
     const cv = cvVote(p);
     if (cv) return voteHTML(p, cv, { le: false });
     const sc = cue.screen || { type: 'black' }, r = { round: cue.round, game: st.games }, le = isLE(cue);
+    if (le && GP) { const h = ledHTML(p, cue); if (h) return h; }
     const kicker = fill(sc.kicker, r), title = fill(sc.title != null ? sc.title : cue.title, r), sub = fill(sc.subtitle, r);
     const timer = st.timer ? `<div class="timer" data-timer>${clock(st.timer.start + st.timer.secs * 1000 - p.now)}</div>` : '';
     const kick = (t) => (t ? `<div class="kick">${esc(t)}</div>` : '');
@@ -218,9 +335,12 @@
   function safetyHTML(p) {
     const s = (p.state && p.state.safety) || {}, show = p.show, le = isLE(p.view && p.view.current);
     let out = '';
-    if (s.full === 'S1') out += `<div class="safe full">${loop(show, '', le)}</div>`;
-    if (s.full === 'S2') out += `<div class="safe full">${scr('card td', le, `${brand(le, 120)}<div class="kick">One moment</div><h2>Technical difficulties</h2><p>Stay in your seats. ${le ? 'The candidates will be right back.' : 'The spirits are being difficult.'}</p>`)}</div>`;
-    if (s.full === 'S3') out += `<div class="safe full">${scr('card brb', le, `${brand(le, 120)}<div class="kick">Hold that thought</div><h2>Be right back</h2>`)}</div>`;
+    if (GP && (le || !(p.view && p.view.current)) && ['S1', 'S2', 'S3'].includes(s.full)) out += `<div class="safe full">${ledSafety(s.full)}</div>`;
+    else {
+      if (s.full === 'S1') out += `<div class="safe full">${loop(show, '', le)}</div>`;
+      if (s.full === 'S2') out += `<div class="safe full">${scr('card td', le, `${brand(le, 120)}<div class="kick">One moment</div><h2>Technical difficulties</h2><p>Stay in your seats. ${le ? 'The candidates will be right back.' : 'The spirits are being difficult.'}</p>`)}</div>`;
+      if (s.full === 'S3') out += `<div class="safe full">${scr('card brb', le, `${brand(le, 120)}<div class="kick">Hold that thought</div><h2>Be right back</h2>`)}</div>`;
+    }
     if (s.reconnecting && s.reconnecting.length) {
       const names = s.reconnecting, who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
       out += `<div class="safe lower${le ? ' le' : ''}"><span class="pulse"></span><span class="kick">Reconnecting</span><b>${esc(who)}</b></div>`;
@@ -260,7 +380,7 @@
     const key = JSON.stringify([v.current && v.current.id, v.current && v.current.round, st.games, st.started, st.safety, st.checkedIn, st.qr,
       st.timer && st.timer.secs, p.show && p.show.fingerprint, p.show && p.show.palette, p.show && p.show.audience && p.show.audience.url,
       p.show && p.show.cast && p.show.cast.map((c) => c.name + c.photoUrl), st.phones, voteKey(p), p.live && p.live.leWinner, p.live && p.live.mvp,
-      v.current && v.current.screen && v.current.screen.type === 'debate' ? st.debate : null]);
+      v.current && v.current.screen && v.current.screen.type === 'debate' ? [st.debate, v.debate && v.debate.tossLanded] : null]);
     stage._p = p;
     if (stage._key === key) return tick(stage);
     stage._key = key;
@@ -273,6 +393,7 @@
     const p = stage._p, t = p && p.state && p.state.timer;
     const now = Date.now();
     stage.querySelectorAll('[data-vote-open]').forEach((el) => el.classList.toggle('cue', voteCue(+el.dataset.voteOpen, now)));
+    ledTick(stage, now);
     stage.querySelectorAll('[data-debate-end]').forEach((el) => { const l = +el.dataset.debateEnd - now, txt = clockOf(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); el.classList.toggle('over', l <= 0); });
     stage.querySelectorAll('[data-vote-end]').forEach((el) => { const l = +el.dataset.voteEnd - Date.now(), txt = clock(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); });
     // a closed vote's reveal time passing redraws it with the bars and the winner

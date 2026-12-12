@@ -293,3 +293,7 @@
 .stage.gp .games .g.le-g { background: radial-gradient(at 50% -10%, #1d1730, #0c0a14 70%); }
 .stage.gp .dclock.low, .stage.gp .dclock.over { color: var(--gold); }
 .stage.gp .dr-s { color: var(--le-navy-3); }
+
+/* Lesser Evil in green and purple (le-debate.css, all under .led): keep the screens above from reaching into it */
+.stage .led .sub { margin-top: 0; }
+.stage .led { position: absolute; inset: 0; }

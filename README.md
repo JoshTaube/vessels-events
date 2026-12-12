@@ -66,13 +66,26 @@ A night of Lesser Evil on its own (`shows/lesser-evil-night/show.json`), in gree
 instead of red and blue, made of rounds of 2 v 2 and decided by the
 room's cheers. It needs no cast, no phones and no internet: the launcher runs it offline, with no QR on screen.
 
+Its projector screens are Claude Design's (December 2026): `renderer/shared/le-debate.css`, every rule under `.led` so it
+can't touch the Vessels screens, drawn by `ledHTML` in `renderer/shared/screens.js`. To take a new version of the design,
+regenerate the stylesheet from its `styles.css` with `node tools/scope-design-css.js <styles.css>
+renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundled in `renderer/fonts`.
+
 - **Before the show**, type the debaters into `debate.names` in the show file. The topics are production's hard and
   absurd Lesser Evil motions (`debate.topics`). Add, cut or reword them in the same file.
-- **The debate cue (301)**: the debate card on the right of the console runs it, and Space does the next step.
+- **The console is one panel** (a night with no phones gets it; the Vessels night keeps the full console). A strip
+  across the top shows where the night is. The card says what's on the screen, what to do now and what to say, with one
+  big button that does it (the same as Space). Two-way choices (For or Against, which side won) are two big buttons.
+  The music and the emergency screens (Hold, Technical difficulties, Be right back: keys 1-3, Esc takes them down) sit
+  along the bottom. There is no projector preview: watch the real screen.
+- **The debate cue (301)**, step by step:
   1. **Draw:** four names from the ticked pool, in two random pairs. Everyone goes once before anyone goes twice;
      spare seats go to repeats, at random. Untick anyone who isn't here; **Redraw** swaps the four before the toss.
-  2. **Topic:** pick one on the card, then **Reveal**. Used topics are greyed out but can still be picked.
-  3. **Coin toss:** a gold coin with a pair's names on each face lands on the winners. Tap **For** or **Against**
+  2. **Topic:** pick one on the card, then **Reveal**. Used topics are greyed out but can still be picked. Or type
+     **your own**: what the For side says and what the Against side says (**Copy** drops the For line into the Against
+     box to change a word; left blank, Against is the For line with "not" after should, must, can, will, is or are).
+     Each speech shows its side's wording, with its own words lit; the recap keeps the For line.
+  3. **Coin toss:** a light chase between the two pairs (about 5 s) stops on the winners. Tap **For** or **Against**
      for them.
   4. **Sides:** For is green on the left, Against is purple on the right, always.
   5. **Speeches:** green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (`debate.times`).

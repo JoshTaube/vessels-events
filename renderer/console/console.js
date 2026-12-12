@@ -113,6 +113,7 @@
     renderDebate(p);
     renderMusic(p);
     renderDeck(p);
+    renderSolo(p);
     // host mirror
     $('hvCue').textContent = c ? `${c.id} · ${fill(c.title, c, st)}` : 'Standing by';
     $('hvLine').textContent = say || '';
@@ -350,6 +351,167 @@
     if ($('dbPool')._html !== ph) { $('dbPool').innerHTML = ph; $('dbPool')._html = ph; }
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // The one-panel console (a night with no phones: Lesser Evil's debate night, Josh 2026-12-12). One step at a time:
+  // what's on the screen, what to do, what to say, and one big button (the same as Space). No projector preview.
+  const isSolo = (show) => !!(show && show.debate && show.online === false);
+  const DSTEPS = ['Draw', 'Topic', 'Coin toss', 'Sides', 'Speeches', 'The vote', 'Winner', 'Final results'];
+  const DSTEP = { ready: 0, drawn: 1, topic: 1, toss: 2, sides: 3, speech: 4, cheer: 5, won: 6, final: 7 };
+  let soloOpen = null;   // a folded part of the step that's open: 'topics', 'pool'
+  const ct = { for: '', against: '' };   // the operator's own topic, as typed (kept across redraws)
+  const put = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html; } };
+
+  function soloStep(p) {
+    const st = p.state, v = p.view, c = v.current, n = v.next, V = v.debate, d = st.debate;
+    const S = { kick: '', title: '', do: '', say: '', ctx: '', choice: '', go: null, more: '', body: '' };
+    const title = (q) => fill(q.title, q, st);
+    const pairs = () => `<div class="spairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
+    const topic = (pend) => d.topic ? `<div class="stopic${pend ? ' pend' : ''}">${pend ? '<i>Picked, not on screen yet</i>' : ''}${esc(d.topic)}${d.against && d.against !== d.topic ? `<small><b class="p">Against says</b> ${esc(d.against)}</small>` : ''}</div>` : '';
+    const sides = (live, win) => `<div class="ssides">${[['for', 'g', 'For', V.green], ['against', 'p', 'Against', V.purple]].map(([k, cls, lab, ns]) =>
+      `<div class="sside ${cls}${live && live !== k ? ' dim' : ''}${win === k ? ' win' : ''}${win && win !== k ? ' dim' : ''}"><span>${lab}</span><b>${both(ns)}</b>${win === k ? '<em>Winner</em>' : ''}</div>`).join('')}</div>`;
+    const btn = (attrs, label, cls) => `<button class="${cls || ''}" ${attrs}>${label}</button>`;
+    const fresh = V ? V.names.filter((x) => x.on && !x.played).length : 0;
+    const poolBox = () => `<div class="sbox"><div class="sboxh">Who’s in the draw <span class="quiet">${V.inPool} of ${V.names.length}</span>
+        <span class="dball"><button class="tbtn sm" data-all="1">All</button><button class="tbtn sm" data-all="0">None</button></span></div>
+      <div class="chips spool">${V.names.map((x) => `<button class="${x.on ? 'on' : ''}" data-name="${esc(x.name)}">${esc(x.name)}${x.played ? ` <i>${x.played}</i>` : ''}</button>`).join('')}</div>
+      <div class="hint">Tap a name to take them out of the draw (or put them back). The number is how many times they’ve debated.</div></div>`;
+    const topicBox = () => { const used = V.topics.filter((t) => t.used).length;
+      return `<div class="sbox"><div class="sboxh">Topics <span class="quiet">${V.topics.length - used} not used yet</span></div>
+      <div class="stopics">${V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}" data-topic="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.text)}</button>`).join('')}</div></div>`; };
+    // your own topic: what For says and what Against says. Copy drops the For line into the Against box to edit.
+    const customBox = () => `<div class="sbox scustom"><div class="sboxh">Your own topic <span class="quiet">${d.custom ? 'on now' : 'type both sides'}</span></div>
+      <div class="ctrow"><label class="g">For says</label><input id="ctFor" maxlength="120" placeholder="Pineapple belongs on pizza">
+        <button class="ctcopy" data-copy="1" title="Copy the For line into the Against box">Copy ↓</button></div>
+      <div class="ctrow"><label class="p">Against says</label><input id="ctAg" maxlength="120" placeholder="Pineapple does not belong on pizza">
+        <button class="ctuse" data-custom="1">Use this topic</button></div>
+      <div class="hint">Leave Against blank and it becomes the For line with “not” after should, must, can, will, is or are.</div></div>`;
+    const fold = (key, label) => `<button class="sfold${soloOpen === key ? ' on' : ''}" data-fold="${key}">${label} ${soloOpen === key ? '▴' : '▾'}</button>`;
+
+    // an emergency screen is up: that's the only thing to do
+    if (st.safety && st.safety.full) {
+      const def = p.safety[st.safety.full];
+      Object.assign(S, { kick: 'Emergency screen', title: `“${esc(def.label)}” is on the screen`, do: 'The show is paused right where it was. Take the screen down to carry on.', go: { label: 'Take it down', clear: true, key: 'Esc' } });
+      return S;
+    }
+    if (!c) {
+      Object.assign(S, { kick: 'Before the show', title: 'Ready when you are', do: n ? `GO puts “${title(n)}” on the screen and starts the music.` : '', go: n ? { label: 'Start the show' } : null });
+      return S;
+    }
+    const here = c.screen && c.screen.type === 'debate';
+    if (!here) {
+      S.kick = 'On the screen now'; S.title = esc(title(c)); S.say = c.say ? fill(c.say, c, st) : '';
+      if (n) { S.do = `When you’re ready, GO puts up “${title(n)}”.`; S.go = { label: 'Next: ' + title(n), disabled: !!n.lock }; if (n.lock) S.do = n.lock; }
+      else S.do = 'That’s the end of the show. Well done.';
+      return S;
+    }
+    S.kick = d.round ? `Round ${d.round}` : 'The debates';
+    const nx = V.next;
+    switch (d.phase) {
+      case 'ready':
+        S.title = 'Who’s debating tonight?';
+        S.do = 'Take out anyone who isn’t here. The draw picks four at random and pairs them up; everyone gets a turn before anyone goes twice.';
+        S.say = c.say ? fill(c.say, c, st) : '';
+        S.go = { label: nx.label }; S.body = poolBox(); break;
+      case 'drawn':
+        S.title = 'Pick a topic';
+        S.do = d.topic ? 'Happy with it? Reveal it. (Tap another to change it.)' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
+        S.ctx = pairs() + topic(true);
+        S.go = { label: 'Reveal the topic', disabled: !d.topic };
+        S.more = btn('data-op="redraw"', 'Redraw the four') + fold('pool', 'Someone missing?');
+        S.body = (soloOpen === 'pool' ? poolBox() : '') + customBox() + topicBox(); break;
+      case 'topic':
+        S.title = 'Read the topic out';
+        S.do = 'It’s on the screen. When the room has it, flip the coin: the winners choose their side.';
+        S.ctx = pairs() + topic();
+        S.go = { label: 'Flip the coin' };
+        S.more = fold('topics', 'Change the topic') + btn('data-op="redraw"', 'Redraw the four');
+        S.body = soloOpen === 'topics' ? customBox() + topicBox() : ''; break;
+      case 'toss':
+        if (!V.tossLanded) { S.title = 'The coin is in the air…'; S.do = 'Wait for it to land.'; S.ctx = pairs(); break; }
+        S.title = `${both(d.pairs[d.toss.winner])} won the toss`;
+        S.do = 'Ask them: for or against? Tap their answer.';
+        S.ctx = topic();
+        S.choice = btn('data-op="side" data-side="for"', 'For<small>green, on the left</small>', 'g') + btn('data-op="side" data-side="against"', 'Against<small>purple, on the right</small>', 'p'); break;
+      case 'sides':
+        S.title = 'Sides are set';
+        S.do = 'Each pair decides who opens and who closes. For goes first.';
+        S.ctx = sides() + topic();
+        S.go = { label: 'Start the clock: green opener' };
+        S.more = `<span class="quiet">Wrong side?</span>` + btn(`data-op="side" data-side="${d.sides.for === d.toss.winner ? 'against' : 'for'}"`, `${both(d.pairs[d.toss.winner])} chose ${d.sides.for === d.toss.winner ? 'Against' : 'For'}`); break;
+      case 'speech': {
+        const sp = V.speech;
+        S.title = `${sp.label} <span class="quiet">${sp.n + 1} of 4</span>`;
+        S.do = sp.n < 3 ? 'When they’re done (or the time is up), GO starts the next speaker.' : 'When they’re done, GO asks the room to vote.';
+        S.ctx = `<div class="sclock ${sp.side === 'for' ? 'g' : 'p'}"><b data-end="${sp.endsAt}"></b></div>` + sides(sp.side);
+        S.go = { label: sp.n < 3 ? nx.label : 'Done: let the room decide' };
+        S.more = btn('data-op="extend"', '+15 s') + btn('data-op="restart"', 'Restart the clock'); break;
+      }
+      case 'cheer':
+        S.title = 'Let the room decide';
+        S.do = 'Who made the more compelling argument? Get them cheering for each side, then tap the side that was louder.';
+        S.say = 'Make some noise for green! … And for purple!';
+        S.choice = btn('data-op="win" data-side="for"', `Green wins<small>${both(V.green)}</small>`, 'g') + btn('data-op="win" data-side="against"', `Purple wins<small>${both(V.purple)}</small>`, 'p'); break;
+      case 'won': {
+        const w = d.winner === 'for' ? V.green : V.purple;
+        S.title = `${both(w)} win round ${d.round}`;
+        S.do = fresh >= 4 ? `Another round? ${fresh} people haven’t debated yet.` : fresh ? `Another round? Only ${fresh === 1 ? '1 person hasn’t' : fresh + ' people haven’t'} debated yet: the other seats go to repeats.` : 'Everyone has had a turn. Another round brings back repeats, or wrap up with the final results.';
+        S.ctx = sides(null, d.winner);
+        S.go = { label: 'Next round: draw four more' };
+        S.choice = btn('data-op="final"', 'Final results<small>that’s the last round</small>', 'fin'); S.after = true;
+        S.more = `<span class="quiet">Wrong winner?</span>` + btn(`data-op="win" data-side="${d.winner === 'for' ? 'against' : 'for'}"`, `${d.winner === 'for' ? 'Purple' : 'Green'} won`); break;
+      }
+      case 'final':
+        S.title = 'Final results are up';
+        S.do = `Read out tonight’s winners.${n ? ` GO puts up “${title(n)}”.` : ''}`;
+        S.go = n ? { label: 'Next: ' + title(n) } : null;
+        S.more = btn('data-op="unfinal"', 'Back to the last round'); break;
+    }
+    return S;
+  }
+
+  function renderSolo(p) {
+    const ph = p.state && p.state.debate && p.state.debate.phase;
+    if (ph !== renderSolo.ph) { if (!(renderSolo.ph === 'drawn' && ph === 'topic' && soloOpen === 'pool')) soloOpen = null; renderSolo.ph = ph; }
+    const show = p.show, on = isSolo(show);
+    document.body.classList.toggle('solo', on);
+    $('solo').classList.toggle('hidden', !on);
+    if (!on) return;
+    const st = p.state, v = p.view, c = v.current, d = st.debate, curI = st.started ? st.i : -1;
+    // where we are: the night's screens, the debate's steps inside its cue
+    let prog = '';
+    show.cues.forEach((q, i) => {
+      const at = i === curI, past = i < curI;
+      if (q.screen && q.screen.type === 'debate') {
+        const k = at ? DSTEP[d.phase] : past ? 99 : -1;
+        prog += `<li class="grp${at ? ' at' : past ? ' done' : ''}"><span class="gl">${d.round ? 'Round ' + d.round : 'The debates'}</span><ol>${DSTEPS.map((s, j) =>
+          `<li class="${j < k ? 'done' : j === k ? 'cur' : ''}">${s}</li>`).join('')}</ol></li>`;
+      } else prog += `<li class="${at ? 'cur' : past ? 'done' : ''}">${esc(fill(q.title, q, st))}</li>`;
+    });
+    put($('sProg'), prog);
+    const S = soloStep(p);
+    $('sCard').className = 'scard' + (st.safety && st.safety.full ? ' alarm' : '') + (S.after ? ' after' : '');
+    put($('sKick'), esc(S.kick)); put($('sTitle'), S.title); put($('sDo'), esc(S.do));
+    $('sSay').classList.toggle('hidden', !S.say); $('sSayTxt').textContent = S.say;
+    put($('sCtx'), S.ctx); put($('sChoice'), S.choice); put($('sMore'), S.more); put($('sBody'), S.body);
+    if ($('ctFor') && document.activeElement !== $('ctFor')) $('ctFor').value = ct.for;
+    if ($('ctAg') && document.activeElement !== $('ctAg')) $('ctAg').value = ct.against;
+    const g = $('sGo');
+    g.classList.toggle('hidden', !S.go);
+    if (S.go) { $('sGoTxt').textContent = S.go.label; g.disabled = !!S.go.disabled; g.dataset.clear = S.go.clear ? '1' : ''; $('sGoKey').textContent = S.go.key || 'Space'; }
+    // music and the emergency screens
+    const M = p.music;
+    $('sMus').textContent = M && M.track ? (M.fading ? 'Fading: ' : '') + M.track.name : 'Silence';
+    $('sFade').disabled = !(M && M.track) || (M && M.fading);
+    $('sVol').textContent = !M ? '' : M.db === 0 ? 'Full' : `${M.db} dB`;
+    if (M) { $('sUp').disabled = !!M.full; $('sDn').disabled = !!M.lowest; }
+    put($('sStings'), M ? M.stingers.map((s, i) => s ? `<button class="mbtn${s.missing ? ' miss' : ''}" data-sting="${i + 1}" title="Play ${esc(s.name)}">${esc(s.name)}</button>` : '').join('') : '');
+    const sf = st.safety || {};
+    put($('sSafe'), ['S1', 'S2', 'S3'].filter((id) => p.safety[id]).map((id) => `<button class="mbtn${sf.full === id ? ' on' : ''}" data-s="${id}">${esc(p.safety[id].label)} <kbd>${p.safety[id].key}</kbd></button>`).join(''));
+    // a problem the operator should know about (no projector, a refused step)
+    const note = !p.projector ? 'No projector found: the screen shows in a window on this laptop. Plug the projector in and it moves there.' : '';
+    $('sNote').textContent = note; $('sNote').classList.toggle('hidden', !note);
+  }
+
   // the music card: the night's 8 tracks, what's playing, Fade / Duck / volume, the stingers
   function renderMusic(p) {
     const M = p.music;
@@ -408,7 +570,7 @@
     const t = st.timer, left = t ? t.start + t.secs * 1000 - Date.now() : 0;
     [$('timerTxt'), $('hvTimer')].forEach((el) => { el.textContent = t ? clock(left) : ''; el.classList.toggle('low', !!t && left < 10000); });
     VesselsScreens.tick($('pvstage'));
-    document.querySelectorAll('#dbNow [data-end]').forEach((el) => { const l = +el.dataset.end - Date.now(); el.textContent = l > 0 ? clock(l) : 'Time'; el.classList.toggle('low', l < 10000); });
+    document.querySelectorAll('#dbNow [data-end], #solo [data-end]').forEach((el) => { const l = +el.dataset.end - Date.now(); el.textContent = l > 0 ? clock(l) : 'Time'; el.classList.toggle('low', l < 10000); });
     const vl = $('vLeft'), end = +(vl.dataset.end || 0);
     vl.textContent = end ? clock(end - Date.now()) : '';
     const gc = $('gClock'), ge = +(gc.dataset.end || 0), gl = ge - Date.now();
@@ -508,6 +670,32 @@
   $('dbTopics').onclick = (e) => { const b = e.target.closest('[data-topic]'); if (b) debate({ op: 'topic', text: b.dataset.topic }); };
   $('dbPool').onclick = (e) => { const b = e.target.closest('[data-name]'); if (b) debate({ op: 'pool', name: b.dataset.name }); };
   document.querySelector('#dbCard .dball').onclick = (e) => { const b = e.target.closest('[data-all]'); if (b) debate({ op: 'pool-all', on: b.dataset.all === '1' }); };
+
+  // the one-panel console
+  $('sGo').onclick = () => { if ($('sGo').dataset.clear) send({ type: 'clear' }); else go(); };
+  $('solo').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.id === 'sGo') return;
+    if (b.dataset.fold) { soloOpen = soloOpen === b.dataset.fold ? null : b.dataset.fold; if (P) renderSolo(P); return; }
+    if (b.dataset.op) { if (b.dataset.op === 'final' || b.dataset.op === 'next-round') soloOpen = null; debate({ op: b.dataset.op, side: b.dataset.side }); return; }
+    if (b.dataset.topic) { debate({ op: 'topic', text: b.dataset.topic }); return; }
+    if (b.dataset.copy) { ct.against = ct.for; const a = $('ctAg'); a.value = ct.for; a.focus(); a.setSelectionRange(a.value.length, a.value.length); return; }
+    if (b.dataset.custom) { useCustom(); return; }
+    if (b.dataset.name) { debate({ op: 'pool', name: b.dataset.name }); return; }
+    if (b.dataset.all) { debate({ op: 'pool-all', on: b.dataset.all === '1' }); return; }
+    if (b.dataset.sting) { music('sting', +b.dataset.sting); return; }
+    if (b.dataset.s) { safety(b.dataset.s); return; }
+  });
+  const useCustom = () => { if (!ct.for.trim()) { toast('Type what the For side says first', true); $('ctFor').focus(); return; } debate({ op: 'custom', for: ct.for, against: ct.against }); };
+  $('solo').addEventListener('input', (e) => { if (e.target.id === 'ctFor') ct.for = e.target.value; if (e.target.id === 'ctAg') ct.against = e.target.value; });
+  $('solo').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'ctFor') { e.preventDefault(); $('ctAg').focus(); }
+    else if (e.target.id === 'ctAg') { e.preventDefault(); e.target.blur(); useCustom(); }
+  });
+  $('sFade').onclick = () => music('fade');
+  $('sDn').onclick = () => music('vol', -1);
+  $('sUp').onclick = () => music('vol', 1);
+  $('sDeck').onclick = () => $('deckSheet').classList.remove('hidden');
 
   // the music card
   const music = async (op, n) => { const r = await send({ type: 'music', op, n }); if (r && r.error) toast(r.error, true); };

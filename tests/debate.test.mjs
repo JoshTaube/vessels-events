@@ -32,7 +32,7 @@ function run(sh, steps, rng, t0 = 1e12) {
   }
   return { d, t };
 }
-const ROUND = [{ op: 'topic', text: 'Ghosting should be acceptable' }, { op: 'reveal' }, { op: 'flip' }, { op: 'side', side: 'against', wait: 4000 },
+const ROUND = [{ op: 'topic', text: 'Ghosting should be acceptable' }, { op: 'reveal' }, { op: 'flip' }, { op: 'side', side: 'against', wait: 6000 },
   { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'for' }];
 
 test('a round runs draw, topic, toss, sides, four speeches, the cheer, a winner', () => {
@@ -121,7 +121,7 @@ test('the cue engine carries the debate: GO-free steps, S5 on a speech, reset st
   const step = (a, t) => { const r = Engine.reduce(sh, s, Object.assign({ type: 'debate' }, a), t, seeded(2)); assert.equal(r.error, undefined, r.error); s = r.state; };
   step({ op: 'draw' }, 1e12 + 2000);
   step({ op: 'topic', text: 'Ice should be banned' }, 1e12 + 3000);
-  step({ op: 'reveal' }, 1e12 + 4000); step({ op: 'flip' }, 1e12 + 5000); step({ op: 'side', side: 'for' }, 1e12 + 9000); step({ op: 'speak' }, 1e12 + 10000);
+  step({ op: 'reveal' }, 1e12 + 4000); step({ op: 'flip' }, 1e12 + 5000); step({ op: 'side', side: 'for' }, 1e12 + 10500); step({ op: 'speak' }, 1e12 + 10600);
   assert.equal(s.debate.speech.secs, 30);
   s = Engine.reduce(sh, s, { type: 'safety', id: 'S5' }, 1e12 + 11000).state;
   assert.equal(s.debate.speech.secs, 60, 'S5 adds its 30 s to the speech');
@@ -197,12 +197,74 @@ test('the debate night wears green and purple; a show without the palette keeps 
   };
   const g = paint('green-purple'), rb = paint(undefined);
   assert.equal(g.gp, true);
-  assert.match(g.html, /lesser_evil_logo_gp\.svg/);
+  assert.match(g.html, /<div class="led"><main class="screen screen--waiting-for-the-draw/, 'the green and purple night gets the design’s screens');
   assert.equal(rb.gp, false);
   assert.match(rb.html, /lesser_evil_logo\.svg/);
+  assert.doesNotMatch(rb.html, /class="led"/);
   const logo = fs.readFileSync(path.join(ROOT, 'renderer/assets/lesser_evil_logo_gp.svg'), 'utf8');
   assert.doesNotMatch(logo, /#004aad|#ff5757/i, 'no red or blue left in the green and purple logo');
   assert.equal(ShowFile.load(path.join(ROOT, 'shows/lesser-evil-night/show.json')).show.palette, 'green-purple');
   const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'shows/lesser-evil-night/show.json'), 'utf8'));
   assert.match(ShowFile.check(Object.assign(base, { palette: 'red' }), ROOT, () => true).errors.join(), /"palette" is "green-purple"/);
+});
+
+test('the Against wording: "should" becomes "should not"; the operator can type both sides of their own topic', () => {
+  assert.equal(Debate.negate('Everyone should wake at 3am'), 'Everyone should not wake at 3am');
+  assert.equal(Debate.negate('All apps must close at 8pm sharp'), 'All apps must not close at 8pm sharp');
+  assert.equal(Debate.negate('Cereal is a soup'), 'Cereal is not a soup');
+  assert.equal(Debate.negate('Pineapple belongs on pizza'), 'Pineapple belongs on pizza', 'no verb it knows: the same words');
+  const sh = show();
+  let { d, t } = run(sh, [{ op: 'draw' }, { op: 'topic', text: 'Ghosting should be acceptable' }], seeded(3));
+  assert.equal(d.against, 'Ghosting should not be acceptable');
+  let r = Debate.reduce(sh, d, { op: 'custom', for: '  Pineapple belongs on pizza ', against: 'Pineapple does not belong on pizza' }, t + 1000);
+  assert.equal(r.error, undefined);
+  assert.deepEqual([r.state.topic, r.state.against, r.state.custom], ['Pineapple belongs on pizza', 'Pineapple does not belong on pizza', true]);
+  r = Debate.reduce(sh, d, { op: 'custom', for: 'Dogs should vote', against: '' }, t + 1000);
+  assert.equal(r.state.against, 'Dogs should not vote', 'a blank Against box: worked out from For');
+  assert.match(Debate.reduce(sh, d, { op: 'custom', for: '  ' }, t + 1000).error, /Type the topic/);
+  // revealed: it can still change; after the toss it can't
+  const up = run(sh, [{ op: 'draw' }, { op: 'custom', for: 'Dogs should vote' }, { op: 'reveal' }], seeded(3));
+  assert.equal(up.d.phase, 'topic');
+  const tossed = Debate.reduce(sh, up.d, { op: 'flip' }, up.t + 1000, seeded(1));
+  assert.match(Debate.reduce(sh, tossed.state, { op: 'custom', for: 'Cats should vote' }, up.t + 2000).error, /once the coin is tossed/);
+  // the recap keeps the For wording
+  const fin = run(sh, [{ op: 'draw' }, { op: 'custom', for: 'Dogs should vote', against: 'Dogs should never vote' }, { op: 'reveal' }, { op: 'flip' },
+    { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }, { op: 'final' }], seeded(3));
+  assert.equal(fin.d.history[0].topic, 'Dogs should vote');
+});
+
+test('green and purple: the design’s screens, the chase lands on the toss winners, each speech reads its own side', () => {
+  const sh = show({ cast: [], audience: {}, palette: 'green-purple' });
+  const paint = (d, now) => {
+    const stage = { classList: { toggle() {} }, querySelectorAll: () => [] };
+    S.render(stage, { now, show: sh, state: { debate: d }, view: { current: { id: '301', screen: { type: 'debate', theme: 'lesser-evil' } } } });
+    return stage.innerHTML;
+  };
+  const steps = [{ op: 'draw' }, { op: 'custom', for: 'Everyone should wake at 3am', against: '' }, { op: 'reveal' }, { op: 'flip' }];
+  let { d, t } = run(sh, steps.slice(0, 2), seeded(4));
+  assert.match(paint(d, t), /screen--the-debaters/);
+  ({ d, t } = run(sh, steps.slice(0, 3), seeded(4)));
+  assert.match(paint(d, t), /class="motion"><span class="motion__q">“<\/span>Everyone should wake at 3am/);
+  ({ d, t } = run(sh, steps, seeded(4)));
+  const chase = paint(d, t), w = d.toss.winner;
+  assert.match(chase, /anim-chase/);
+  const second = chase.indexOf('chase__pair--second'), pairB = chase.indexOf('faceoff__pair--b');
+  assert.equal(second > pairB, w === 1, 'the chase ends on the toss winners');
+  const landed = paint(d, t + Debate.TOSS_MS);
+  assert.match(landed, /anim-chosen/);
+  assert.match(landed, new RegExp(`faceoff__pair--${w ? 'b' : 'a'}[^"]* is-won`));
+  assert.match(landed, /win the toss/);
+  const sp = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }], seeded(4));
+  const g = paint(sp.d, sp.t);
+  assert.match(g, /screen--for-opening/);
+  assert.match(g, /Everyone <span class="stance stance--for">should<\/span> wake at 3am/);
+  assert.match(g, /data-led-end="\d+" data-led-total="30000"/);
+  assert.match(g, /OPENING STATEMENT/);
+  const pu = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }], seeded(4));
+  assert.match(paint(pu.d, pu.t), /Everyone <span class="stance stance--against">should not<\/span> wake at 3am/);
+  assert.match(paint(pu.d, pu.t + 31000), /class="clock is-low is-zero">Time</, 'time up');
+  const won = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }], seeded(4));
+  const wh = paint(won.d, won.t);
+  assert.match(wh, /side side--against is-lit is-winner"><div class="badge">/);
+  assert.match(wh, /side side--for is-dim/);
 });

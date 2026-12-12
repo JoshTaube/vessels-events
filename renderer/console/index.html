@@ -6,6 +6,7 @@
 <title>Vessels Events</title>
 <link rel="stylesheet" href="../shared/vessels.css">
 <link rel="stylesheet" href="../shared/screens.css">
+<link rel="stylesheet" href="../shared/le-debate.css">
 <link rel="stylesheet" href="console.css">
 </head>
 <body>
@@ -114,6 +115,30 @@
       <div class="hint">A seat lights when its phone enters the cast code (a dim ring: the phone has gone quiet). Click a seat to mark it by hand, for a dead phone.</div>
     </div>
   </section>
+</main>
+
+<!-- A night with no phones (Lesser Evil's debate night): one panel, one step at a time. What's on the screen, what to
+     do now, what to say, and one big button. No preview: the operator watches the real screen. -->
+<main id="solo" class="hidden">
+  <ol class="sprog" id="sProg"></ol>
+  <section class="scard" id="sCard">
+    <div class="skick" id="sKick"></div>
+    <h1 class="stitle" id="sTitle"></h1>
+    <p class="sdo" id="sDo"></p>
+    <div class="ssay hidden" id="sSay"><span>Say</span><b id="sSayTxt"></b></div>
+    <div class="sctx" id="sCtx"></div>
+    <div class="schoice" id="sChoice"></div>
+    <button class="sgo" id="sGo"><b id="sGoTxt"></b><kbd id="sGoKey">Space</kbd></button>
+    <div class="smore" id="sMore"></div>
+    <div class="sbody" id="sBody"></div>
+  </section>
+  <footer class="sfoot">
+    <div class="smusic"><span class="lbl">Music</span><b id="sMus">Silence</b><span class="quiet" id="sMusP"></span>
+      <button class="mbtn" id="sFade">Fade</button><span class="mvol"><button class="mbtn sq" id="sDn" aria-label="Volume down">−</button><b id="sVol">Full</b><button class="mbtn sq" id="sUp" aria-label="Volume up">+</button></span>
+      <span class="sstings" id="sStings"></span><button class="tbtn sm" id="sDeck" title="Stream Deck and sound">⚙</button></div>
+    <div class="ssafe"><span class="lbl">Emergency</span><span id="sSafe"></span></div>
+  </footer>
+  <div class="snote" id="sNote"></div>
 </main>
 
 <section id="empty" class="empty hidden">
