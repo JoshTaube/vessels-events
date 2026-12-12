@@ -1,0 +1,13 @@
+/* Lesser Evil, after le-debate.css (same @keyframes names, so these win): no fades between screens. The background
+   stays put from screen to screen (only the speeches light up in their team's colour) and the pieces pop in. */
+@keyframes led-screen-in { from, to { opacity: 1; } }
+@keyframes led-rise {
+  0% { opacity: 0; transform: scale(.78); }
+  45% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes led-drop-in {
+  0% { opacity: 0; transform: scale(.7); }
+  45% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}

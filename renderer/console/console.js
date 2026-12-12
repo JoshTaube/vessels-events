@@ -323,7 +323,7 @@
     if (d.pairs && !d.sides) now = `<div class="dbpairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
     if (d.sides) now = `<div class="dbsides"><span class="g${d.winner === 'for' ? ' win' : ''}">For · <b>${both(V.green)}</b></span><span class="p${d.winner === 'against' ? ' win' : ''}">Against · <b>${both(V.purple)}</b></span></div>`;
     if (d.topic) now += `<div class="dbtopic${d.phase === 'drawn' ? ' pend' : ''}">${d.phase === 'drawn' ? 'Picked (not up yet): ' : ''}${esc(d.topic)}</div>`;
-    if (V.speech && d.phase === 'speech') now += `<div class="dbspeech ${V.speech.side === 'for' ? 'g' : 'p'}"><span>${esc(V.speech.label)} · ${V.speech.n + 1} of 4</span><b data-end="${V.speech.endsAt}"></b></div>`;
+    if (V.speech && d.phase === 'speech') now += `<div class="dbspeech ${V.speech.side === 'for' ? 'g' : 'p'}"><span>${esc(V.speech.label)} · ${V.speech.n + 1} of 4</span>${V.speech.endsAt ? `<b data-end="${V.speech.endsAt}"></b>` : `<b class="wait">${clock(V.speech.secs * 1000)}</b>`}</div>`;
     if (d.phase === 'toss') now += `<div class="dbcall"><b>${both(d.pairs[d.toss.winner])}</b> won the toss: For or Against?</div>`;
     if ($('dbNow')._html !== now) { $('dbNow').innerHTML = now; $('dbNow')._html = now; }
     // this moment's buttons
@@ -334,6 +334,7 @@
     if (d.phase === 'toss' || d.phase === 'sides') acts += b('side', `For <small>green</small>`, 'g' + (d.sides && d.sides.for === d.toss.winner ? ' on' : ''), ' data-side="for"')
       + b('side', `Against <small>purple</small>`, 'p' + (d.sides && d.sides.against === d.toss.winner ? ' on' : ''), ' data-side="against"');
     if (d.phase === 'speech') acts += b('restart', 'Restart the clock') + b('extend', '+15 s');
+    if (d.phase === 'cheer') acts += b('highlight', 'Highlight green', 'g' + (d.hl === 'for' ? ' on' : ''), ' data-side="for"') + b('highlight', 'Highlight purple', 'p' + (d.hl === 'against' ? ' on' : ''), ' data-side="against"');
     if (d.phase === 'cheer' || d.phase === 'won') acts += b('win', `Green wins <small>${both(V.green)}</small>`, 'g big' + (d.winner === 'for' ? ' on' : ''), ' data-side="for"')
       + b('win', `Purple wins <small>${both(V.purple)}</small>`, 'p big' + (d.winner === 'against' ? ' on' : ''), ' data-side="against"');
     if (d.phase === 'won') acts += b('next-round', 'Next round', 'main') + b('final', 'Final results', 'main');
@@ -382,7 +383,7 @@
     const S = { kick: '', title: '', do: '', say: '', ctx: '', choice: '', go: null, more: '', body: '' };
     const title = (q) => fill(q.title, q, st);
     const pairs = () => `<div class="spairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
-    const topic = (pend) => d.topic ? `<div class="stopic${pend ? ' pend' : ''}">${pend ? '<i>Picked, not on screen yet</i>' : ''}${esc(d.question || d.topic)}${d.question ? `<small><b class="g">For</b> ${esc(d.topic)}</small>` : ''}${d.against && d.against !== d.topic ? `<small><b class="p">Against</b> ${esc(d.against)}</small>` : ''}</div>` : '';
+    const topic = (pend) => d.topic ? `<div class="stopic${pend ? ' pend' : ''}">${['drawn', 'topic'].includes(d.phase) ? '<button class="sreroll" data-op="shuffle" title="Another topic at random" aria-label="Another topic at random">↻</button>' : ''}${pend ? '<i>Picked, not on screen yet</i>' : ''}${esc(d.question || d.topic)}${d.question ? `<small><b class="g">For</b> ${esc(d.topic)}</small>` : ''}${d.against && d.against !== d.topic ? `<small><b class="p">Against</b> ${esc(d.against)}</small>` : ''}</div>` : '';
     const sides = (live, win) => `<div class="ssides">${[['for', 'g', 'For', V.green], ['against', 'p', 'Against', V.purple]].map(([k, cls, lab, ns]) =>
       `<div class="sside ${cls}${live && live !== k ? ' dim' : ''}${win === k ? ' win' : ''}${win && win !== k ? ' dim' : ''}"><span>${lab}</span><b>${both(ns)}</b>${win === k ? '<em>Winner</em>' : ''}</div>`).join('')}</div>`;
     const btn = (attrs, label, cls) => `<button class="${cls || ''}" ${attrs}>${label}</button>`;
@@ -444,10 +445,10 @@
         S.say = c.say ? fill(c.say, c, st) : '';
         { const n = seats.filter(Boolean).length;
           S.go = n ? { label: 'Start with these four' + (n < 4 ? ` (${4 - n} at random)` : ''), pick: true } : { label: nx.label + ' at random' }; }
-        S.body = pickBox(false) + poolBox(); break;
+        S.body = `<div class="ssplit even">${poolBox()}${pickBox(false)}</div>`; break;   // names on the left, the pairings on the right
       case 'drawn':
         S.title = 'Pick a topic';
-        S.do = d.topic ? 'Happy with it? Reveal it. (Tap another to change it.)' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
+        S.do = d.topic ? 'A topic is cued up. Happy with it? Reveal it. ↻ for another at random, or choose one below.' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
         S.ctx = pairs() + topic(true);
         S.go = { label: 'Reveal the topic', disabled: !d.topic };
         S.more = btn('data-op="redraw"', 'Redraw at random') + fold('pick', 'Choose the four') + fold('pool', 'Someone missing?');
@@ -469,21 +470,25 @@
         S.title = 'Sides are set';
         S.do = 'Each pair decides who opens and who closes. For goes first.';
         S.ctx = sides() + topic();
-        S.go = { label: 'Start the clock: green opener' };
+        S.go = { label: 'Next: green opener' };
         S.more = `<span class="quiet">Wrong side?</span>` + btn(`data-op="side" data-side="${d.sides.for === d.toss.winner ? 'against' : 'for'}"`, `${both(d.pairs[d.toss.winner])} chose ${d.sides.for === d.toss.winner ? 'Against' : 'For'}`); break;
       case 'speech': {
         const sp = V.speech;
         S.title = `${sp.label} <span class="quiet">${sp.n + 1} of 4</span>`;
-        S.do = sp.n < 3 ? 'When they’re done (or the time is up), GO starts the next speaker.' : 'When they’re done, GO asks the room to vote.';
-        S.ctx = `<div class="sclock ${sp.side === 'for' ? 'g' : 'p'}"><b data-end="${sp.endsAt}"></b></div>` + sides(sp.side);
-        S.go = { label: sp.n < 3 ? nx.label : 'Done: let the room decide' };
+        S.do = !sp.endsAt ? 'Their screen is up, the clock stopped at full time. When they’re ready to speak, GO starts it.'
+          : sp.n < 3 ? 'When they’re done (or the time is up), GO puts up the next speaker’s screen.' : 'When they’re done, GO asks the room to vote.';
+        S.ctx = `<div class="sclock ${sp.side === 'for' ? 'g' : 'p'}">${sp.endsAt ? `<b data-end="${sp.endsAt}"></b>` : `<b class="wait">${clock(sp.secs * 1000)}</b>`}</div>` + sides(sp.side);
+        S.go = { label: !sp.endsAt ? 'Start the clock' : sp.n < 3 ? nx.label : 'Done: let the room decide' };
         S.more = btn('data-op="extend"', '+15 s') + btn('data-op="restart"', 'Restart the clock'); break;
       }
       case 'cheer':
         S.title = 'Let the room decide';
         S.do = 'Who made the more compelling argument? Get them cheering for each side, then tap the side that was louder.';
         S.say = 'Make some noise for green! … And for purple!';
-        S.choice = btn('data-op="win" data-side="for"', `Green wins<small>${both(V.green)}</small>`, 'g') + btn('data-op="win" data-side="against"', `Purple wins<small>${both(V.purple)}</small>`, 'p'); break;
+        S.choice = btn('data-op="win" data-side="for"', `Green wins<small>${both(V.green)}</small>`, 'g') + btn('data-op="win" data-side="against"', `Purple wins<small>${both(V.purple)}</small>`, 'p');
+        // the spotlight: one side bigger, the other greyed, to get the room going (tap again: both)
+        S.more = btn('data-op="highlight" data-side="for"', 'Highlight green', 'hlg' + (d.hl === 'for' ? ' on' : '')) + btn('data-op="highlight" data-side="against"', 'Highlight purple', 'hlp' + (d.hl === 'against' ? ' on' : ''))
+          + (d.hl ? btn('data-op="highlight"', 'Show both') : ''); break;
       case 'won': {
         const w = d.winner === 'for' ? V.green : V.purple;
         S.title = `${both(w)} win round ${d.round}`;

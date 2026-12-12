@@ -43,7 +43,8 @@ test('a round runs draw, topic, toss, sides, four speeches, the cheer, a winner'
   step({ op: 'draw' });
   assert.equal(d.phase, 'drawn'); assert.equal(d.round, 1);
   assert.equal(new Set([].concat(...d.pairs)).size, 4, 'four different people, two pairs');
-  assert.match(Debate.next(sh, d, t).why, /Pick a topic/);
+  assert.ok(d.topic, 'a topic is cued up with the draw'); assert.equal(Debate.next(sh, d, t).action, 'reveal');
+  const cued = d.topic; step({ op: 'shuffle' }); assert.ok(d.topic && d.topic !== cued, '↻ cues a different one');
   step({ op: 'topic', text: 'Ghosting should be acceptable' });
   assert.equal(Debate.next(sh, d, t).action, 'reveal');
   step({ op: 'reveal' }); assert.equal(d.phase, 'topic');
@@ -54,7 +55,13 @@ test('a round runs draw, topic, toss, sides, four speeches, the cheer, a winner'
   assert.deepEqual(d.sides, { for: 1 - d.toss.winner, against: d.toss.winner }, 'the toss winners took Against');
   // For always speaks first: green opener, purple opener, green closer, purple closer
   const order = [];
-  for (let i = 0; i < 4; i++) { step({ op: 'speak' }); order.push([Debate.SPEECHES[d.speech.n].side, d.speech.secs]); }
+  for (let i = 0; i < 4; i++) {
+    step({ op: 'speak' }); order.push([Debate.SPEECHES[d.speech.n].side, d.speech.secs]);
+    // their screen first, the clock stopped at full time; GO starts it
+    assert.equal(d.speech.start, null); assert.equal(Debate.view(sh, d, t).speech.endsAt, null); assert.equal(Debate.next(sh, d, t).action, 'clock');
+    step({ op: 'clock' }); assert.equal(d.speech.start, t); assert.match(Debate.reduce(sh, d, { op: 'clock' }, t).error, /already running/);
+    if (i === 0) { step({ op: 'restart' }); assert.equal(d.speech.start, null, 'a false start: stopped again'); step({ op: 'clock' }); }
+  }
   assert.deepEqual(order, [['for', 30], ['against', 30], ['for', 60], ['against', 60]]);
   assert.match(Debate.reduce(sh, d, { op: 'speak' }, t).error, /last speech/);
   step({ op: 'cheer' }); assert.equal(d.phase, 'cheer');
@@ -121,7 +128,7 @@ test('the cue engine carries the debate: GO-free steps, S5 on a speech, reset st
   const step = (a, t) => { const r = Engine.reduce(sh, s, Object.assign({ type: 'debate' }, a), t, seeded(2)); assert.equal(r.error, undefined, r.error); s = r.state; };
   step({ op: 'draw' }, 1e12 + 2000);
   step({ op: 'topic', text: 'Ice should be banned' }, 1e12 + 3000);
-  step({ op: 'reveal' }, 1e12 + 4000); step({ op: 'flip' }, 1e12 + 5000); step({ op: 'side', side: 'for' }, 1e12 + 10500); step({ op: 'speak' }, 1e12 + 10600);
+  step({ op: 'reveal' }, 1e12 + 4000); step({ op: 'flip' }, 1e12 + 5000); step({ op: 'side', side: 'for' }, 1e12 + 10500); step({ op: 'speak' }, 1e12 + 10600); step({ op: 'clock' }, 1e12 + 10650);
   assert.equal(s.debate.speech.secs, 30);
   s = Engine.reduce(sh, s, { type: 'safety', id: 'S5' }, 1e12 + 11000).state;
   assert.equal(s.debate.speech.secs, 60, 'S5 adds its 30 s to the speech');
@@ -175,7 +182,9 @@ test('the projector draws each moment of a round, For green on the left', () => 
   const g = sp.indexOf('dside green'), p = sp.indexOf('dside purple');
   assert.ok(g > 0 && p > g, 'green (For) before purple (Against)');
   assert.match(sp, /dside green live/); assert.match(sp, /dside purple dim/);
-  assert.match(sp, /<div class="dpart">Opening<\/div><div class="dclock" data-debate-end=/);
+  assert.match(sp, /<div class="dpart">Opening<\/div><div class="dclock">0:30<\/div>/, 'their screen, the clock waiting at full time');
+  ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 5), { op: 'clock' }], seeded(9)));
+  assert.match(draw(d, t), /<div class="dpart">Opening<\/div><div class="dclock" data-debate-end=/, 'GO: the countdown');
   ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND], seeded(9)));
   const won = draw(d, t);
   assert.match(won, /dside green win"><div class="dwin">Winner/);
@@ -254,14 +263,16 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   assert.match(landed, /anim-chosen/);
   assert.match(landed, new RegExp(`faceoff__pair--solo chase__pair is-won">.*${d.pairs[w][0]}`)); assert.doesNotMatch(landed, new RegExp(`>${d.pairs[1 - w][0]}<`), 'only the winners');
   assert.match(landed, /win the toss/);
-  const sp = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }], seeded(4));
+  const wt = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }], seeded(4));
+  assert.match(paint(wt.d, wt.t), /is-speaking">[\s\S]*class="clock">0:30</, 'before GO: full time, no countdown');
+  const sp = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'clock' }], seeded(4));
   const g = paint(sp.d, sp.t);
   assert.match(g, /screen--for-opening/);
   assert.match(g, /Everyone <span class="stance stance--for">should<\/span> wake at 3am/);
   assert.match(g, /data-led-end="\d+" data-led-total="30000"/);
   assert.match(g, /OPENING STATEMENT/);
-  const pu = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }], seeded(4));
-  assert.match(paint(pu.d, pu.t), /Everyone <span class="stance stance--against">should not<\/span> wake at 3am/);
+  const pu = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'clock' }], seeded(4));
+  assert.match(paint(pu.d, pu.t), /Everyone should <span class="stance stance--against">not<\/span> wake at 3am/);
   assert.match(paint(pu.d, pu.t + 31000), /class="clock is-low is-zero">Time</, 'time up');
   const won = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }], seeded(4));
   const wh = paint(won.d, won.t);
@@ -310,9 +321,9 @@ test('a topic is a question with two positions: the question is the headline, ea
   const sides = paint(d, t);
   assert.match(sides, /round-head[^>]*><p class="topic">Should pineapple go on pizza\?/);
   assert.match(sides, /sides__pos"><span>Pineapple <span class="stance stance--for">belongs<\/span> on pizza/);
-  assert.match(sides, /sides__pos"><span>Pineapple <span class="stance stance--against">does NOT belong<\/span> on pizza/);
+  assert.match(sides, /sides__pos"><span>Pineapple does <span class="stance stance--against">NOT<\/span> belong on pizza/);
   ({ d, t } = run(sh, [...steps, { op: 'speak' }, { op: 'speak' }], seeded(2)));
-  assert.match(paint(d, t), /<p class="topic">Pineapple <span class="stance stance--against">does NOT belong<\/span> on pizza/);
+  assert.match(paint(d, t), /<p class="topic">Pineapple does <span class="stance stance--against">NOT<\/span> belong on pizza/);
   const fin = run(sh, [...steps, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'for' }, { op: 'final' }], seeded(2));
   assert.match(paint(fin.d, fin.t), /recap__topic">Should pineapple go on pizza\?/);
   // your own: the question too
@@ -339,4 +350,17 @@ test('choosing the four: chosen seats keep their partners, blank seats are drawn
   // all random is a normal draw; after the toss it's too late
   step({ op: 'topic', text: 'Ice should be banned' }); step({ op: 'reveal' }); step({ op: 'flip' });
   assert.match(step({ op: 'pick', pairs: [['Ava', 'Bram'], ['Cleo', 'Dev']] }).error, /before the coin toss/);
+});
+
+test('the cheer: highlight one side (again: both), only while the room is cheering', () => {
+  const sh = show();
+  let { d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 8)], seeded(5));
+  assert.equal(d.phase, 'speech');
+  assert.match(Debate.reduce(sh, d, { op: 'highlight', side: 'for' }, t).error, /cheering/);
+  const step = (a) => { const r = Debate.reduce(sh, d, a, (t += 1000)); assert.equal(r.error, undefined, r.error); d = r.state; };
+  step({ op: 'cheer' }); assert.equal(d.hl, null);
+  step({ op: 'highlight', side: 'for' }); assert.equal(d.hl, 'for');
+  step({ op: 'highlight', side: 'against' }); assert.equal(d.hl, 'against');
+  step({ op: 'highlight', side: 'against' }); assert.equal(d.hl, null, 'the same side again: both');
+  step({ op: 'highlight', side: 'for' }); step({ op: 'highlight' }); assert.equal(d.hl, null, 'Show both');
 });

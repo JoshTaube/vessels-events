@@ -89,17 +89,20 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
   1. **Draw:** four names from the ticked pool, in two random pairs. Everyone goes once before anyone goes twice;
      spare seats go to repeats, at random. Or **choose the four**: a dropdown per seat (Pair 1 vs Pair 2); seats left on
      Random are drawn. Untick anyone who isn't here. Before the toss, **Redraw at random** or **Choose the four** again.
-  2. **Topic:** pick one on the card, then **Reveal**: the question goes up. Used topics are greyed out but can still
-     be picked. Or type **your own**: the question, what the For side says and what the Against side says (**Copy**
+  2. **Topic:** one is cued up at random with the draw (one not argued yet tonight); **↻** on it cues another, or choose
+     one from the list (with a search). **Reveal** puts the question up; until then the projector stays on the four,
+     whatever you pick. Used topics are greyed out but can still be picked. Or type **your own**: the question, what the For side says and what the Against side says (**Copy**
      drops the For line into the Against box to change a word; left blank, Against is the For line with "not" after
      should, must, can, will, is or are). The Sides screen shows each team's position under its label, and each speech
-     shows its side's, with its own words lit.
+     shows its side's, with its own words lit (on the Against side, just the "not").
   3. **Coin toss:** a light chase between the two pairs (about 5 s) stops on the winners, who then have the screen to
      themselves while they choose. Tap **For** or **Against** for them.
-  4. **Sides:** For is green on the left, Against is purple on the right, always.
+  4. **Sides:** For is green on the left, Against is purple on the right, always. Full names stack, first over last.
   5. **Speeches:** green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (`debate.times`).
-     5 (S5) adds 30 s, and the card can add 15 s or restart the clock.
-  6. **Cheer:** "Who made the more compelling argument?" Tap **Green wins** or **Purple wins** (tap the other to
+     GO puts the speaker's screen up with the clock stopped at full time; GO again starts the countdown.
+     5 (S5) adds 30 s, and the card can add 15 s or reset the clock (stopped, full time).
+  6. **Cheer:** "Who made the more compelling argument?" **Highlight green** / **Highlight purple** puts one side
+     forward (a bit bigger, the other greyed) to get the room going; tap it again, or **Show both**, to clear it. Tap **Green wins** or **Purple wins** (tap the other to
      change it).
   7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
      After that, Space moves on to the next cue.

@@ -152,7 +152,7 @@ function debateEffects(a, b, action) {
   // a speaker's time running out: the time sound, once, when the clock hits zero (moved on before then: none)
   clearTimeout(debateEffects.t);
   const sp = pb === 'speech' && b.speech;
-  if (sp && snd.time) {
+  if (sp && sp.start && snd.time) {
     const left = sp.start + sp.secs * 1000 - Date.now();
     if (left > 0) debateEffects.t = setTimeout(() => sting(snd.time), left);
   }

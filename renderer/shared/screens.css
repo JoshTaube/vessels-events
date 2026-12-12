@@ -304,3 +304,22 @@
 /* the toss has landed: the winners alone, centre stage, while they call For or Against */
 .stage .led .faceoff__pair--solo { left: 50%; }
 .stage .led .anim-chosen .faceoff__pair--solo.chase__pair { animation: led-chase-win 1.6s ease-in-out infinite; }   /* (no rise: it would undo the centring) */
+/* full names stacked in their boxes: first name over last name, smaller, so both fit */
+.stage .led .nm2 { display: flex; flex-direction: column; align-items: center; font-size: .62em; line-height: .9; }
+.stage .led .nm2 > div + div { margin-top: .04em; }
+/* the cheer: the question 30% bigger; Highlight green / purple puts one side forward, a bit bigger, and greys the other */
+.stage .led .screen--the-room-decides .round-head .topic { font-size: 70px; }
+.stage .led .sides--decide .sides__col { transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s ease, opacity .45s ease; }
+.stage .led .sides--decide.hl-for .sides__col--for, .stage .led .sides--decide.hl-against .sides__col--against { transform: scale(1.12); }
+.stage .led .sides--decide.hl-for .sides__col--against, .stage .led .sides--decide.hl-against .sides__col--for { transform: scale(.92); filter: grayscale(1) brightness(.5); opacity: .55; }
+/* "X & X / win the round": the names on top with a plain &, the words underneath */
+.stage .led .verdict { flex-direction: column; align-items: center; row-gap: .08em; }
+.stage .led .verdict .amp { font-family: var(--font-label); font-style: normal; font-weight: 800; font-size: 1em; letter-spacing: inherit; text-transform: none; }
+/* the winner screen: room under the boxes for the two-line verdict */
+.stage .led .screen--winner-for .versus--short, .stage .led .screen--winner-against .versus--short { bottom: 290px; }
+.stage .led .screen--winner-for .footline, .stage .led .screen--winner-against .footline { bottom: 56px; }
+/* the cheer's waveform: only under the highlighted side (none while both are up) */
+.stage .led .sides--decide .meter { visibility: hidden; }   /* (visibility: the entrance animation holds opacity) */
+.stage .led .sides--decide.hl-for .sides__col--for .meter, .stage .led .sides--decide.hl-against .sides__col--against .meter { visibility: visible; }
+/* a Lesser Evil screen's own .stage (the topic, the cards) isn't the projector's: no black box over the green and purple */
+.stage .led .stage { left: 0; top: var(--edge); right: 0; bottom: var(--edge); width: auto; height: auto; background: none; transform: none; overflow: visible; color: inherit; }
