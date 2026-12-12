@@ -281,7 +281,7 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   assert.match(g, /OPENING STATEMENT/);
   const pu = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'clock' }], seeded(4));
   assert.match(paint(pu.d, pu.t), /Everyone should <span class="stance stance--against">not<\/span> wake at 3am/);
-  assert.match(paint(pu.d, pu.t + 31000), /class="clock is-low is-zero">Time</, 'time up');
+  assert.match(paint(pu.d, pu.t + 31000), /class="clock is-low is-zero">TIME’S UP!</, 'time up');
   const won = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }], seeded(4));
   const wh = paint(won.d, won.t);
   assert.match(wh, /side side--against is-lit is-winner"><div class="badge">/);

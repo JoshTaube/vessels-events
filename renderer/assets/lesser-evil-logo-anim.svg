@@ -1,19 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-140.0 -1239.3 7628.0 1413.3" width="1526" height="283" role="img" aria-label="Lesser Evil">
 <title>Lesser Evil</title>
-<!-- LESSER in green with a waving flag-stripe E, EVIL in purple with a hopping pitchfork I.
+<!-- LESSER in green with a waving flag-stripe E, EVIL in purple with a pitchfork I whose tip sparkles.
      Letters are Archivo Black, outlined. Animations run when the file is shown as an image. -->
 <style>
 .flag-move { animation: flag-wave 2.6s linear infinite; }
 @keyframes flag-wave { from { transform: translateX(0); } to { transform: translateX(-620px); } }
-.fork-move { animation: fork-jump 3.2s ease-in-out infinite; }
-@keyframes fork-jump {
-  0%, 70%, 100% { transform: none; animation-timing-function: ease-out; }
-  78% { transform: translateY(-280px); animation-timing-function: ease-in; }
-  86% { transform: none; animation-timing-function: ease-out; }
-  90% { transform: translateY(-60px); animation-timing-function: ease-in; }
-  94% { transform: none; }
+.spark { transform-box: fill-box; transform-origin: center; opacity: 0; animation: spark 3.2s ease-in-out infinite; }
+@keyframes spark {
+  0%, 68%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
+  76% { opacity: 1; transform: scale(1) rotate(45deg); }
+  86% { opacity: 0; transform: scale(.3) rotate(90deg); }
 }
-@media (prefers-reduced-motion: reduce) { .flag-move, .fork-move { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .flag-move, .spark { animation: none; } }
 </style>
 <defs>
   <filter id="glow" x="-20%" y="-40%" width="140%" height="180%" color-interpolation-filters="sRGB">
@@ -29,6 +27,6 @@
 </g>
 <g fill="#a465f2" color="#a465f2" filter="url(#glow)">
   <path d="M4725.0 -688.0H5320.0V-523.0H4946.0V-428.0H5266.0V-270.0H4946.0V-165.0H5327.0V0.0H4725.0Z"/><path d="M5644.0 0.0 5400.0 -688.0H5636.0L5774.0 -228.0H5778.0L5917.0 -688.0H6143.0L5900.0 0.0Z"/><path d="M6755.0 -688.0H6976.0V-176.0H7329.0V0.0H6755.0Z"/>
-  <g class="fork-move"><svg x="6201.0" y="-723" width="440" height="757" viewBox="0 -5 64 110" overflow="visible"><path fill="none" stroke="#a465f2" stroke-width="9" d="M6 4V24Q6 37 19 37H45Q58 37 58 24V4"></path><path fill="none" stroke="#a465f2" stroke-width="10" d="M32 -2V100"></path><path  d="M-1 9L6 -10L13 9Z"></path><path  d="M24 2L32 -19L40 2Z"></path><path  d="M51 9L58 -10L65 9Z"></path></svg></g>
+  <g><svg x="6201.0" y="-723" width="440" height="757" viewBox="0 -5 64 110" overflow="visible"><path fill="none" stroke="#a465f2" stroke-width="9" d="M6 4V24Q6 37 19 37H45Q58 37 58 24V4"></path><path fill="none" stroke="#a465f2" stroke-width="10" d="M32 -2V100"></path><path  d="M-1 9L6 -10L13 9Z"></path><path  d="M24 2L32 -19L40 2Z"></path><path class="spark" fill="#f6eeff" style="filter: drop-shadow(0 0 3px #e2ccff)" d="M32 -28L33.4 -20.4L41 -19L33.4 -17.6L32 -10L30.6 -17.6L23 -19L30.6 -20.4Z"></path><path  d="M51 9L58 -10L65 9Z"></path></svg></g>
 </g>
 </svg>

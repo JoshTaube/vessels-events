@@ -147,7 +147,7 @@
           <h2>${esc(d.round ? 'Who’s up next?' : (sc.title != null ? sc.title : cue.title))}</h2>${sc.subtitle && !d.round ? `<div class="sub">${esc(sc.subtitle)}</div>` : ''}`);
     }
   }
-  const clockOf = (ms) => (ms > 0 ? clock(ms) : 'Time');
+  const clockOf = (ms) => (ms > 0 ? clock(ms) : 'TIME’S UP!');
 
   // ---------------------------------------------------------------------------------------------
   // LESSER EVIL IN GREEN AND PURPLE: Claude Design's projector screens (2026-12-12; the styles are
@@ -211,7 +211,7 @@
         const ws = d.pairs[w];
         return led('chase-result', 'anim-chosen', ledHead(Q) + `<div class="faceoff chase"><div class="tosswon"><div class="faceoff__pair faceoff__pair--solo chase__pair is-won${longer(ws, 7) ? ' faceoff__pair--long' : ''}">`
           + ws.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${nm(n)}</div></div>`).join('') + '</div><div class="verdict verdict--gold"><em>win the toss</em></div></div></div>'   // "win the toss" just under the names
-          + `<div class="footline"><div class="footline__shout"><span class="tw tw--for">For</span> or <span class="tw tw--against">Against</span>?</div></div>`);
+          + `<div class="footline"><div class="footline__shout"><span class="tw tw--for">For</span> or <span class="tw tw--against">Against?</span></div></div>`);
       }
       case 'sides': return led('sides-taken', 'anim-sides2', ledHead(Q, 160)
         + `<div class="sides">${sidesCol('for', side('for'), false, ledStance(d.topic, d.against, 'for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'), false, ledStance(d.against || d.topic, d.topic, 'against'))}</div><div class="footline"></div>`);
@@ -427,6 +427,9 @@
     const now = Date.now();
     stage.querySelectorAll('[data-vote-open]').forEach((el) => el.classList.toggle('cue', voteCue(+el.dataset.voteOpen, now)));
     ledTick(stage, now);
+    // a clock about to run out: tick again on that very millisecond (with the buzzer), not up to a quarter second late
+    stage.querySelectorAll('[data-led-end],[data-debate-end]').forEach((el) => { const end = +(el.dataset.ledEnd || el.dataset.debateEnd), l = end - now;
+      if (l > 0 && l < 400 && stage._zeroAt !== end) { stage._zeroAt = end; setTimeout(() => tick(stage), l); } });
     stage.querySelectorAll('[data-debate-end]').forEach((el) => { const l = +el.dataset.debateEnd - now, txt = clockOf(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); el.classList.toggle('over', l <= 0); });
     stage.querySelectorAll('[data-vote-end]').forEach((el) => { const l = +el.dataset.voteEnd - Date.now(), txt = clock(l); if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', l < 10000); });
     // a closed vote's reveal time passing redraws it with the bars and the winner

@@ -110,7 +110,7 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
   7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
      After that, Space moves on to the next cue.
 - **The music plays itself** (`debate.music`): the main theme (`lobby`) for the doors, the 2v2 track (`setup`) from
-  the draw to the sides, Sudden Death (`opener`) from the first opener, the Final (`closer`) from the first closer, the
+  the draw to the sides, Sudden Death (`opener`) from the first opener, the Final (`closer`) from the closings' minute of prep, the
   voting music (`vote`) while the room cheers, the lobby again once a winner is crowned, and the champion music under the final results. **The sounds**
   (`debate.sounds`) play on the topic, the coin, a speaker's time running out and the winner.
 

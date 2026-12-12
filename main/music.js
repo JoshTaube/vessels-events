@@ -77,6 +77,7 @@ function make(o) {
     return { ok: true, flash: `Volume ${fmtDb(db)}` };
   }
 
+  function prime(n) { const s = stingers[+n - 1]; if (s && !s.missing && s.file) o.send({ type: 'prime', url: o.url(s.file) }); }   // load it ahead
   function stinger(n) {
     const s = stingers[+n - 1];
     if (!s) return { error: `No stinger ${n}` };
@@ -136,7 +137,7 @@ function make(o) {
     };
   }
 
-  return { setBank, play, fade, duck, vol, stinger, test, gameOn, report, status, gameLevel };
+  return { setBank, play, fade, duck, vol, stinger, prime, test, gameOn, report, status, gameLevel };
 }
 
 module.exports = { make, gainOf, DUCK_DB, STEP_DB, MIN_DB, CROSS_MS, FADE_MS, GAME_FADE_MS };

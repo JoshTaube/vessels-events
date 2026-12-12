@@ -626,7 +626,7 @@
     const t = st.timer, left = t ? t.start + t.secs * 1000 - Date.now() : 0;
     [$('timerTxt'), $('hvTimer')].forEach((el) => { el.textContent = t ? clock(left) : ''; el.classList.toggle('low', !!t && left < 10000); });
     VesselsScreens.tick($('pvstage'));
-    document.querySelectorAll('#dbNow [data-end], #solo [data-end]').forEach((el) => { const l = +el.dataset.end - Date.now(); el.textContent = l > 0 ? clock(l) : 'Time'; el.classList.toggle('low', l < 10000); });
+    document.querySelectorAll('#dbNow [data-end], #solo [data-end]').forEach((el) => { const l = +el.dataset.end - Date.now(); el.textContent = l > 0 ? clock(l) : 'TIME’S UP!'; el.classList.toggle('low', l < 10000); });
     const vl = $('vLeft'), end = +(vl.dataset.end || 0);
     vl.textContent = end ? clock(end - Date.now()) : '';
     const gc = $('gClock'), ge = +(gc.dataset.end || 0), gl = ge - Date.now();

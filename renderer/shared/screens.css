@@ -354,11 +354,16 @@
 .stage .led .anim-reveal .faceoff__box[data-rv].rv-on { animation: led-box-reveal .55s var(--ease-out) both; animation-delay: 0s; }
 .stage .led .anim-reveal .faceoff__vs[data-rv].rv-on { animation: led-vs-in .45s var(--ease-pop) both; animation-delay: 0s; }
 /* the toss winners' question: For in green, against in purple, taking turns to grow */
-.stage .led .footline__shout .tw { display: inline-block; margin: 0 .2em; font-weight: 700; transform-origin: 50% 70%; animation: led-tw 1.6s ease-in-out infinite; }
+.stage .led .footline__shout .tw { display: inline-block; margin: 0 .2em; font-weight: 700; transform-origin: 50% 70%; animation: led-tw 3.2s ease-in-out infinite; }
 .stage .led .footline__shout .tw--for { color: var(--for-hi); text-shadow: 0 0 30px rgba(var(--for-rgb), .5); }
-.stage .led .footline__shout .tw--against { color: var(--against-hi); text-shadow: 0 0 30px rgba(var(--against-rgb), .5); animation-delay: -.8s; }
+.stage .led .footline__shout .tw--against { color: var(--against-hi); text-shadow: 0 0 30px rgba(var(--against-rgb), .5); animation-delay: -1.6s; }
 @keyframes led-tw { 0%, 100% { transform: scale(1.28); } 50% { transform: scale(.94); } }
 /* the toss winners: "win the toss" sits just under their boxes; "For or against?" stays at the bottom */
 .stage .led .tosswon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 34px; }
 .stage .led .tosswon .faceoff__pair--solo { position: static; transform: none; left: auto; top: auto; }
 .stage .led .tosswon .verdict { animation: led-rise .5s .3s var(--ease-out) both; }
+.stage .led .footline__shout .tw--for { transform-origin: 100% 70%; }       /* each grows away from "or" */
+.stage .led .footline__shout .tw--against { transform-origin: 0% 70%; }
+/* a clock run out: TIME'S UP! in red */
+.stage .led .clock.is-zero { color: #ff4d5e; font-size: 200px; letter-spacing: .02em; margin-right: 0; white-space: nowrap; text-shadow: 0 0 70px rgba(255, 60, 80, .7); }
+.stage .dclock.over { font-size: 110px; white-space: nowrap; }

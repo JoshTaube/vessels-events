@@ -65,8 +65,11 @@
     }, 30);
   }
 
+  const primed = new Map();   // url -> an Audio already loaded, so a timed stinger (the buzzer) plays on the instant
+  function prime(m) { if (primed.has(m.url)) return; const el = new Audio(m.url); el.preload = 'auto'; el.load(); primed.set(m.url, el); }
   function stinger(m) {
-    const el = new Audio(m.url);
+    const ready = primed.get(m.url); if (ready) primed.delete(m.url);
+    const el = ready || new Audio(m.url);
     el.volume = clamp(m.gain != null ? m.gain : stings);
     shots.add(el);
     const done = () => shots.delete(el);
@@ -107,6 +110,7 @@
     else if (m.type === 'fade') fade(m);
     else if (m.type === 'level') level(m);
     else if (m.type === 'stinger') stinger(m);
+    else if (m.type === 'prime') prime(m);
     else if (m.type === 'test') test(m);
     else if (m.type === 'out?') out();
   });

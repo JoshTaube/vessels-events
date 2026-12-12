@@ -131,18 +131,20 @@ function debateEffects(a, b, action) {
   const sp0 = m0.speech || (m0.setup ? null : m0.debate);
   const m = { lobby: m0.lobby, setup: m0.setup || m0.lobby, opener: m0.opener || sp0, closer: m0.closer || m0.opener || sp0, vote: m0.vote, champion: m0.champion };
   const speechBed = (s) => (s && s.n >= 2 ? m.closer : m.opener) || m.setup;
+  const prepBed = (p) => (p && p.part === 'closer' ? m.closer : m.setup) || m.setup;   // the final bed starts with the closings' prep
   const pa = a ? a.phase : 'ready', pb = b.phase;
   const track = (n) => { if (n) music.play(n); };
   const sting = (n) => { if (n) music.stinger(n); };
   if (action && action.op === 'goto') {
-    if (pb !== pa) track({ ready: m.lobby, drawn: m.setup, topic: m.setup, toss: m.setup, sides: m.setup, prep: m.setup, speech: speechBed(b.speech), cheer: m.vote || m.closer || m.setup, won: m.lobby, final: m.champion }[pb]);
+    if (pb !== pa) track({ ready: m.lobby, drawn: m.setup, topic: m.setup, toss: m.setup, sides: m.setup, prep: prepBed(b.prep), speech: speechBed(b.speech), cheer: m.vote || m.closer || m.setup, won: m.lobby, final: m.champion }[pb]);
     else if (pb === 'speech' && a && a.speech && a.speech.n !== b.speech.n) track(speechBed(b.speech));
     if (pb === 'toss' && Date.now() - b.toss.at < 1000) { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }
   } else if (pb !== pa || (a && b.round !== a.round)) {
     if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.setup);
     else if (pb === 'topic' && pa === 'drawn') sting(snd.topic);
     else if (pb === 'toss') { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }   // the coin lands: GO's line changes
-    else if (pb === 'speech' && (pa === 'sides' || pa === 'prep')) track(speechBed(b.speech));   // (prep keeps what's playing)
+    else if (pb === 'prep' && b.prep && b.prep.part === 'closer') track(m.closer);   // the closings' prep: the final bed starts here
+    else if (pb === 'speech' && (pa === 'sides' || pa === 'prep')) track(speechBed(b.speech));   // (the closings' bed is already on: it carries on)
     else if (pb === 'cheer') track(m.vote);   // the room cheers over the voting bed
     else if (pb === 'won' && pa === 'cheer') { sting(snd.win); track(m.lobby); }
     else if (pb === 'final') track(m.champion);
@@ -154,7 +156,7 @@ function debateEffects(a, b, action) {
   const sp = (pb === 'speech' && b.speech) || (pb === 'prep' && b.prep);   // a speech's clock, or the prep's
   if (sp && sp.start && snd.time) {
     const left = sp.start + sp.secs * 1000 - Date.now();
-    if (left > 0) debateEffects.t = setTimeout(() => sting(snd.time), left);
+    if (left > 0) { if (music) music.prime(snd.time); debateEffects.t = setTimeout(() => sting(snd.time), left); }   // primed: it hits as TIME'S UP appears
   }
 }
 // a cue's own track on entry ("music": a button): it crossfades over what's playing, the same track keeps going
