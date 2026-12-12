@@ -252,7 +252,7 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   assert.equal(second > pairB, w === 1, 'the chase ends on the toss winners');
   const landed = paint(d, t + Debate.TOSS_MS);
   assert.match(landed, /anim-chosen/);
-  assert.match(landed, new RegExp(`faceoff__pair--${w ? 'b' : 'a'}[^"]* is-won`));
+  assert.match(landed, new RegExp(`faceoff__pair--solo chase__pair is-won">.*${d.pairs[w][0]}`)); assert.doesNotMatch(landed, new RegExp(`>${d.pairs[1 - w][0]}<`), 'only the winners');
   assert.match(landed, /win the toss/);
   const sp = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }], seeded(4));
   const g = paint(sp.d, sp.t);
@@ -267,4 +267,76 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   const wh = paint(won.d, won.t);
   assert.match(wh, /side side--against is-lit is-winner"><div class="badge">/);
   assert.match(wh, /side side--for is-dim/);
+});
+
+test('the console tabs: back and forward to any step the round has reached, keeping what was decided', () => {
+  const sh = show();
+  const full = [{ op: 'draw' }, { op: 'topic', text: 'Ghosting should be acceptable' }, { op: 'reveal' }, { op: 'flip' }, { op: 'side', side: 'for', wait: 6000 },
+    { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }];
+  let { d, t } = run(sh, full, seeded(5));
+  const go = (step, extra) => { const r = Debate.reduce(sh, d, Object.assign({ op: 'goto', step }, extra), (t += 1000), seeded(6)); assert.equal(r.error, undefined, r.error); d = r.state; return d; };
+  assert.deepEqual(Debate.view(sh, d, t).reach, [true, true, true, true, true, true, true, true]);
+  go(5); assert.equal(d.phase, 'cheer'); assert.equal(d.winner, 'against', 'the winner is kept for going forward again');
+  go(4); assert.equal(d.phase, 'speech'); assert.equal(d.speech.n, 3, 'back from the vote: the last speech');
+  go(4, { n: 1 }); assert.equal(d.speech.n, 1);
+  go(2); assert.equal(d.phase, 'toss'); assert.equal(Debate.view(sh, d, t).tossLanded, true, 'the toss as it landed');
+  go(1); assert.equal(d.phase, 'topic');
+  go(6); assert.equal(d.phase, 'won');
+  go(7); assert.equal(d.phase, 'final'); assert.equal(d.history.length, 1);
+  go(3); assert.equal(d.phase, 'sides'); assert.equal(d.history.length, 0, 'undecided again: off the recap');
+  const played = Object.values(d.played).reduce((a, b) => a + b, 0);
+  go(0); assert.equal(d.phase, 'ready'); assert.equal(d.round, 0, 'back before the draw: the round undone');
+  assert.equal(Object.values(d.played).reduce((a, b) => a + b, 0), played - 4, 'the four go back in the pool');
+  assert.match(Debate.reduce(sh, d, { op: 'goto', step: 4 }, t + 1000).error, /Toss the coin/);
+  assert.deepEqual(Debate.view(sh, d, t).reach, [true, false, false, false, false, false, false, false]);
+  // a fresh toss when there wasn't one: the chase plays
+  ({ d, t } = run(sh, full.slice(0, 3), seeded(5)));
+  go(2); assert.equal(Debate.view(sh, d, t).tossLanded, false);
+});
+
+test('a topic is a question with two positions: the question is the headline, each speech shows its own side', () => {
+  const sh = show({ cast: [], audience: {}, palette: 'green-purple', debate: { names: NAMES, topics: [{ q: 'Should pineapple go on pizza?', for: 'Pineapple belongs on pizza', against: 'Pineapple does NOT belong on pizza', bank: 'classic' }] } });
+  const paint = (d, now) => {
+    const stage = { classList: { toggle() {} }, querySelectorAll: () => [] };
+    S.render(stage, { now, show: sh, state: { debate: d }, view: { current: { id: '301', screen: { type: 'debate', theme: 'lesser-evil' } } } });
+    return stage.innerHTML;
+  };
+  assert.equal(Debate.topics(sh)[0].q, 'Should pineapple go on pizza?');
+  const steps = [{ op: 'draw' }, { op: 'topic', text: 'Pineapple belongs on pizza' }, { op: 'reveal' }, { op: 'flip' }, { op: 'side', side: 'for', wait: 6000 }];
+  let { d, t } = run(sh, steps.slice(0, 3), seeded(2));
+  assert.equal(d.against, 'Pineapple does NOT belong on pizza');
+  assert.match(paint(d, t), /<p class="motion">Should pineapple go on pizza\?<\/p>/);
+  ({ d, t } = run(sh, steps, seeded(2)));
+  const sides = paint(d, t);
+  assert.match(sides, /round-head[^>]*><p class="topic">Should pineapple go on pizza\?/);
+  assert.match(sides, /sides__pos"><span>Pineapple <span class="stance stance--for">belongs<\/span> on pizza/);
+  assert.match(sides, /sides__pos"><span>Pineapple <span class="stance stance--against">does NOT belong<\/span> on pizza/);
+  ({ d, t } = run(sh, [...steps, { op: 'speak' }, { op: 'speak' }], seeded(2)));
+  assert.match(paint(d, t), /<p class="topic">Pineapple <span class="stance stance--against">does NOT belong<\/span> on pizza/);
+  const fin = run(sh, [...steps, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'for' }, { op: 'final' }], seeded(2));
+  assert.match(paint(fin.d, fin.t), /recap__topic">Should pineapple go on pizza\?/);
+  // your own: the question too
+  const c = run(sh, [{ op: 'draw' }, { op: 'custom', question: 'Is cereal a soup?', for: 'Cereal is a soup', against: '' }], seeded(2)).d;
+  assert.deepEqual([c.question, c.topic, c.against], ['Is cereal a soup?', 'Cereal is a soup', 'Cereal is not a soup']);
+});
+
+test('choosing the four: chosen seats keep their partners, blank seats are drawn, and the four can be changed before the toss', () => {
+  const sh = show();
+  let d = Debate.initial(), t = 1e12;
+  const step = (a, rng) => { const r = Debate.reduce(sh, d, a, (t += 1000), rng || seeded(8)); if (!r.error) d = r.state; return r; };
+  assert.equal(step({ op: 'pick', pairs: [['Ava', 'Bram'], ['Cleo', 'Dev']] }).error, undefined);
+  assert.deepEqual(d.pairs, [['Ava', 'Bram'], ['Cleo', 'Dev']]);
+  assert.equal(d.round, 1); assert.equal(d.phase, 'drawn');
+  assert.deepEqual(['Ava', 'Bram', 'Cleo', 'Dev'].map((n) => d.played[n]), [1, 1, 1, 1]);
+  // change them before the toss: some chosen, the rest drawn from those who haven't gone
+  assert.equal(step({ op: 'pick', pairs: [['Ava', ''], ['', 'gia']] }).error, undefined);
+  assert.equal(d.pairs[0][0], 'Ava'); assert.equal(d.pairs[1][1], 'Gia', 'names match whatever the case');
+  const drawn = [d.pairs[0][1], d.pairs[1][0]];
+  assert.ok(drawn.every((n) => n && !['Ava', 'Gia'].includes(n)) && drawn[0] !== drawn[1], 'the empty seats are drawn from the rest');
+  assert.equal(d.played.Bram, 0, 'the old four go back in the pool');
+  assert.match(step({ op: 'pick', pairs: [['Ava', 'Ava'], ['', '']] }).error, /two seats/);
+  assert.match(step({ op: 'pick', pairs: [['Zed', ''], ['', '']] }).error, /isn't on the list/);
+  // all random is a normal draw; after the toss it's too late
+  step({ op: 'topic', text: 'Ice should be banned' }); step({ op: 'reveal' }); step({ op: 'flip' });
+  assert.match(step({ op: 'pick', pairs: [['Ava', 'Bram'], ['Cleo', 'Dev']] }).error, /before the coin toss/);
 });

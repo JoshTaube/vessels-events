@@ -23,12 +23,19 @@ const SPEECHES = [
   { side: 'against', part: 'closer', label: 'Purple closer' },
 ];
 const PHASES = ['ready', 'drawn', 'topic', 'toss', 'sides', 'speech', 'cheer', 'won', 'final'];
+// The console's steps, in order (its tabs): each phase sits on one. 'goto' moves to any step the round has got to
+const STEPS = ['Draw', 'Topic', 'Coin toss', 'Sides', 'Speeches', 'The vote', 'Winner', 'Final results'];
+const STEP_OF = { ready: 0, drawn: 1, topic: 1, toss: 2, sides: 3, speech: 4, cheer: 5, won: 6, final: 7 };
+// which steps can be gone to now: the ones whose choices have been made (going back keeps the later ones, so going
+// forward again lands where the round was)
+const reach = (d) => [true, !!d.pairs, !!(d.pairs && d.topic), !!d.sides, !!d.sides, !!d.sides, !!d.winner, !!d.winner || d.phase === 'final'];
 
 const clean = (s) => String(s == null ? '' : s).trim();
 // A topic as the Against side says it: "should" becomes "should not" (or must, can, will, is, are). The operator can
 // type their own wording instead (op "custom"); the speech screens show each side its own.
 const negate = (t) => { t = clean(t); const m = t.match(/\b(should|must|can|will|is|are)\b(?!\s+not\b)/i); return m ? t.slice(0, m.index + m[0].length) + ' not' + t.slice(m.index + m[0].length) : t; };
-// the show file's list: names (strings), topics (strings, or {text, bank})
+// the show file's list: names (strings), topics: {q, for, against, bank} (the question read out, then each side's
+// position), or older {text, bank} / strings (the For position alone; Against worked out)
 function names(show) {
   const seen = new Set(), out = [];
   for (const n of (show && show.debate && show.debate.names) || []) {
@@ -38,7 +45,8 @@ function names(show) {
   return out;
 }
 function topics(show) {
-  return ((show && show.debate && show.debate.topics) || []).map((t) => (typeof t === 'string' ? { text: clean(t) } : Object.assign({}, t, { text: clean(t && t.text) })))
+  return ((show && show.debate && show.debate.topics) || []).map((t) => (typeof t === 'string' ? { text: clean(t) }
+    : Object.assign({}, t, { text: clean(t && (t.for || t.text)), q: clean(t && t.q) || null, against: clean(t && t.against) || null })))
     .filter((t) => t.text);
 }
 const timesOf = (show) => Object.assign({}, TIMES, (show && show.debate && show.debate.times) || {});
@@ -51,7 +59,9 @@ function initial() {
     out: {},           // name -> true: unticked (not in the pool tonight)
     played: {},        // name -> rounds debated
     pairs: null,       // [[a, b], [c, d]]: the draw, before sides
-    topic: null,       // the topic's text: picked (and, from 'topic' on, on the projector)
+    topic: null,       // the topic: the For position (picked, and from 'topic' on, on the projector)
+    question: null,    // the topic as a question ("Should pineapple go on pizza?"): the headline. None: the For line
+    against: null,     // the Against position
     used: [],          // topics argued tonight
     toss: null,        // { winner: 0 | 1, at }: the pair that won the toss
     sides: null,       // { for: 0 | 1, against: 0 | 1 }: which pair took which side
@@ -82,13 +92,27 @@ const play = (d) => { for (const n of [].concat(...(d.pairs || []))) d.played[n]
 const record = (d) => {
   if (d.phase !== 'won' || !d.winner) return;
   d.history = d.history.filter((h) => h.round !== d.round);
-  d.history.push({ round: d.round, topic: d.topic, for: pairOf(d, 'for'), against: pairOf(d, 'against'), winner: d.winner });
+  d.history.push({ round: d.round, topic: d.topic, question: d.question, for: pairOf(d, 'for'), against: pairOf(d, 'against'), winner: d.winner });
 };
+// The operator's four: [[a, b], [c, d]], each seat a name or blank. Blank seats are drawn like a normal draw (the fewest
+// rounds first, at random) from the ticked pool; a chosen name can be anyone on the list, sitting out or not.
+function chosen(show, d, seats, rng) {
+  const all = names(show), want = [].concat(...(Array.isArray(seats) ? seats : [])).slice(0, 4);
+  while (want.length < 4) want.push(null);
+  const four = want.map((n) => { const v = clean(n); return v ? all.find((x) => x.toLowerCase() === v.toLowerCase()) || { bad: v } : null; });
+  const bad = four.find((x) => x && x.bad); if (bad) return { error: `${bad.bad} isn't on the list` };
+  const picked = four.filter(Boolean);
+  if (new Set(picked).size !== picked.length) return { error: 'Someone is in two seats' };
+  const left = shuffle(pool(show, d).filter((n) => !picked.includes(n)), rng).sort((a, b) => (d.played[a] || 0) - (d.played[b] || 0));
+  if (left.length < four.filter((x) => !x).length) return { error: `Not enough names to fill the empty seats (${left.length} left in the pool)` };
+  const full = four.map((x) => x || left.shift());
+  return { pairs: [[full[0], full[1]], [full[2], full[3]]], random: four.filter((x) => !x).length };
+}
 // a fresh round: the next four, nothing else decided yet
-function newRound(show, d, rng) {
-  const r = draw(show, d, rng);
+function newRound(show, d, rng, pairs) {
+  const r = pairs ? { pairs } : draw(show, d, rng);
   if (r.error) return r;
-  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
+  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
   play(d);
   return {};
 }
@@ -141,21 +165,34 @@ function reduce(show, state, action, now, rng) {
       const r = draw(show, d, rng);
       if (r.error) { play(d); return fail(r.error); }
       d.pairs = r.pairs; play(d);
+      Object.assign(d, { toss: null, sides: null, speech: null, winner: null });   // new faces: the toss and sides again
       return ok('Redrawn: ' + d.pairs.map((p) => p.join(' & ')).join(' vs '));
+    }
+    case 'pick': {   // the operator's four and who they pair with (blank seats at random): a new round, or this one's four
+      const fresh = ['ready', 'won'].includes(d.phase);
+      if (!fresh && !['drawn', 'topic'].includes(d.phase)) return fail('Choose the four before the coin toss');
+      if (!fresh) unplay(d);
+      const c = chosen(show, d, action.pairs, rng);
+      if (c.error) { if (!fresh) play(d); return fail(c.error); }
+      const how = c.pairs.map((p) => p.join(' & ')).join(' vs ') + (c.random ? ` (${c.random} at random)` : '');
+      if (fresh) { record(d); newRound(show, d, rng, c.pairs); return ok(`Round ${d.round}: ${how}`); }
+      d.pairs = c.pairs; play(d);
+      Object.assign(d, { toss: null, sides: null, speech: null, winner: null });
+      return ok('The four: ' + how);
     }
     case 'topic': {   // pick the topic (before the toss); it goes up on Reveal
       if (!['drawn', 'topic'].includes(d.phase)) return fail('The topic is set once the coin is tossed');
       const t = topics(show).find((x) => x.text === action.text);
       if (!t) return fail('No such topic');
-      d.topic = t.text; d.against = clean(t.against) || negate(t.text); d.custom = false;
+      d.topic = t.text; d.question = t.q || null; d.against = t.against || negate(t.text); d.custom = false;
       return ok(d.phase === 'topic' ? 'Topic changed on the projector' : 'Topic picked: Reveal puts it up');
     }
-    case 'custom': {   // the operator's own topic: the For wording, and the Against wording (blank: worked out from For)
+    case 'custom': {   // the operator's own topic: the question (optional), the For position and the Against one (blank: worked out from For)
       if (!['drawn', 'topic'].includes(d.phase)) return fail('The topic is set once the coin is tossed');
-      const f = clean(action.for), a = clean(action.against);
+      const f = clean(action.for), a = clean(action.against), q = clean(action.question);
       if (!f) return fail('Type the topic first');
-      if (f.length > 120 || a.length > 120) return fail('Keep the topic under 120 characters');
-      d.topic = f; d.against = a || negate(f); d.custom = true;
+      if (f.length > 120 || a.length > 120 || q.length > 120) return fail('Keep the topic under 120 characters');
+      d.topic = f; d.question = q || null; d.against = a && a.toLowerCase() !== f.toLowerCase() ? a : negate(f); d.custom = true;   // Against copied and left as it was: worked out
       return ok(d.phase === 'topic' ? 'Your topic is on the projector' : 'Your topic is set: Reveal puts it up');
     }
     case 'reveal': {
@@ -226,6 +263,40 @@ function reduce(show, state, action, now, rng) {
       d.phase = 'won';
       return ok('Back to the round');
     }
+    case 'goto': {   // a tab on the console: back or forward to a step of this round
+      const k = +action.step, cur = STEP_OF[d.phase];
+      if (!(k >= 0 && k < STEPS.length)) return fail('No such step');
+      if (!reach(d)[k]) return fail([, 'Draw the four first', 'Pick a topic first', 'Toss the coin and pick a side first', 'Toss the coin and pick a side first',
+        'Toss the coin and pick a side first', 'Pick the winner on The vote first', 'Pick the winner on The vote first'][k]);
+      if (k === cur && !(k === 4 && action.n != null)) return ok();
+      if (k < 6) d.history = d.history.filter((h) => h.round !== d.round);   // undecided again: off the recap until it is
+      switch (k) {
+        case 0:   // before this round's draw: its four go back in the pool, the next draw is this round again
+          if (d.pairs) { unplay(d); d.round = Math.max(0, d.round - 1); }
+          Object.assign(d, { phase: 'ready', pairs: null, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
+          return ok('Back to the draw');
+        case 1:
+          d.phase = d.topic ? 'topic' : 'drawn';
+          if (d.topic && !d.used.includes(d.topic)) d.used.push(d.topic);
+          return ok(d.topic ? 'The topic' : 'Pick a topic');
+        case 2:
+          if (d.toss) d.toss.at = now - TOSS_MS;   // the toss as it landed: the winners can call it again
+          else d.toss = { winner: rng() < 0.5 ? 0 : 1, at: now };
+          d.phase = 'toss';
+          return ok('The coin toss');
+        case 3: d.phase = 'sides'; return ok('The sides');
+        case 4: {   // from before: the first speech; back from the vote: the last one. Fresh clock either way
+          const n = action.n != null ? Math.max(0, Math.min(3, +action.n)) : cur > 4 ? 3 : 0;
+          d.speech = { n, start: now, secs: secsOf(show, n) };
+          d.phase = 'speech';
+          return ok(SPEECHES[n].label);
+        }
+        case 5: d.phase = 'cheer'; return ok('The room decides');
+        case 6: d.phase = 'won'; return ok('The winners');
+        case 7: d.phase = 'won'; record(d); d.phase = 'final'; return ok('Final results');
+      }
+      return fail('No such step');
+    }
     case 'reset': return { state: initial(), flash: 'The debates start over' };
     default: return fail(`Unknown debate step ${action.op}`);
   }
@@ -237,12 +308,13 @@ function view(show, d, now) {
   return {
     names: names(show).map((n) => ({ name: n, on: !d.out[n], played: d.played[n] || 0 })),
     inPool: pool(show, d).length,
-    topics: topics(show).map((t) => ({ text: t.text, bank: t.bank || null, used: d.used.includes(t.text), picked: d.topic === t.text })),
+    topics: topics(show).map((t) => ({ text: t.text, q: t.q, against: t.against, bank: t.bank || null, used: d.used.includes(t.text), picked: d.topic === t.text })),
     next: next(show, d, now),
     speech: d.speech ? Object.assign({}, SPEECHES[d.speech.n], { n: d.speech.n, endsAt: d.speech.start + d.speech.secs * 1000 }) : null,
     green: pairOf(d, 'for'), purple: pairOf(d, 'against'),
     tossLanded: !!(d.toss && now - d.toss.at >= TOSS_MS - 200),
+    step: STEP_OF[d.phase], reach: reach(d),
   };
 }
 
-module.exports = { negate, TIMES, TOSS_MS, SPEECHES, PHASES, initial, reduce, view, next, names, topics, timesOf };
+module.exports = { STEPS, STEP_OF, negate, TIMES, TOSS_MS, SPEECHES, PHASES, initial, reduce, view, next, names, topics, timesOf };

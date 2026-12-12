@@ -178,29 +178,33 @@
   const faceoff = (pairs, extra) => `<div class="faceoff${extra ? ' chase' : ''}">${pairs.map((ns, k) =>
     `<div class="faceoff__pair faceoff__pair--${k ? 'b' : 'a'}${longer(ns, 7) ? ' faceoff__pair--long' : ''}${extra ? ' ' + extra[k] : ''}"${extra && extra.style ? ` style="${extra.style}"` : ''}>`
     + ns.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${esc(n)}</div></div>`).join('') + '</div>').join('')}<div class="faceoff__vs faceoff__vs--plain"><span>VS</span></div></div>`;
-  const sidesCol = (k, ns, meter) => `<div class="sides__col sides__col--${k}${longer(ns, 7) ? ' sides__col--long' : ''}"><div class="sides__label">${k === 'for' ? 'For' : 'Against'}</div>`
+  const sidesCol = (k, ns, meter, pos) => `<div class="sides__col sides__col--${k}${longer(ns, 7) ? ' sides__col--long' : ''}"><div class="sides__label">${k === 'for' ? 'For' : 'Against'}</div>${pos ? `<div class="sides__pos"><span>${pos}</span></div>` : ''}`
     + ns.map((n) => `<div class="sides__box"><div class="sides__name">${esc(n)}</div></div>`).join('') + (meter ? `<div class="meter">${'<i></i>'.repeat(14)}</div>` : '') + '</div>';
 
   function ledDebate(p, cue) {
     const d = (p.state && p.state.debate) || { phase: 'ready', round: 0 }, sc = cue.screen || {}, V = (p.view && p.view.debate) || {};
+    const Q = esc(d.question || d.topic || '');   // the headline: the question, or (no question) the For position
     const side = (k) => d.pairs[d.sides[k]];
     switch (d.phase) {
       case 'drawn': return led('the-debaters', 'anim-reveal', faceoff(d.pairs));
       case 'topic': return led('the-topic', 'anim-topic', `<div class="stage"><div class="gap-m"></div>
-        <p class="motion"><span class="motion__q">“</span>${esc(d.topic)}<span class="motion__q">”</span></p><div class="gap-l"></div>
+        <p class="motion">${d.question ? Q : `<span class="motion__q">“</span>${Q}<span class="motion__q">”</span>`}</p><div class="gap-l"></div>
         <div class="tvs">${d.pairs.map((ns, k) => `${k ? '<div class="tvs__vs">VS</div>' : ''}<div class="tvs__pair${longer(ns, 7) ? ' tvs__pair--long' : ''}">${ns.map((n) => `<div class="tvs__box"><div class="tvs__name">${esc(n)}</div></div>`).join('')}</div>`).join('')}</div></div>`);
       case 'toss': {
         const w = d.toss.winner, landed = V.tossLanded || p.now - d.toss.at >= TOSS_MS - 200;
         if (!landed) {   // the chase lands on --second: the winners. A redraw mid-chase picks it up where it is
           const roles = w ? ['chase__pair--first', 'chase__pair--second'] : ['chase__pair--second', 'chase__pair--first'];
           roles.style = `animation-delay:-${Math.max(0, p.now - d.toss.at)}ms`;
-          return led('light-chase', 'anim-chase', ledHead(esc(d.topic)) + faceoff(d.pairs, roles) + '<div class="footline"><div class="footline__shout">Who picks the side?</div></div>');
+          return led('light-chase', 'anim-chase', ledHead(Q) + faceoff(d.pairs, roles) + '<div class="footline"><div class="footline__shout">Who picks the side?</div></div>');
         }
-        return led('chase-result', 'anim-chosen', ledHead(esc(d.topic)) + faceoff(d.pairs, w ? ['is-off', 'is-won'] : ['is-won', 'is-off'])
+        // landed: only the winners, centre stage, while they call For or Against
+        const ws = d.pairs[w];
+        return led('chase-result', 'anim-chosen', ledHead(Q) + `<div class="faceoff chase"><div class="faceoff__pair faceoff__pair--solo chase__pair is-won${longer(ws, 7) ? ' faceoff__pair--long' : ''}">`
+          + ws.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${esc(n)}</div></div>`).join('') + '</div></div>'
           + `<div class="footline"><div class="verdict verdict--gold">${ledPair(d.pairs[w])}<em>win the toss</em></div><div class="footline__shout">For or against?</div></div>`);
       }
-      case 'sides': return led('sides-taken', 'anim-sides2', ledHead(esc(d.topic), 160)
-        + `<div class="sides">${sidesCol('for', side('for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'))}</div><div class="footline"></div>`);
+      case 'sides': return led('sides-taken', 'anim-sides2', ledHead(Q, 160)
+        + `<div class="sides">${sidesCol('for', side('for'), false, ledStance(d.topic, d.against, 'for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'), false, ledStance(d.against || d.topic, d.topic, 'against'))}</div><div class="footline"></div>`);
       case 'speech': {
         const sp = d.speech, k = sp.n % 2 ? 'against' : 'for', ns = side(k), end = sp.start + sp.secs * 1000, left = end - p.now;
         const mine = k === 'for' ? d.topic : (d.against || d.topic), other = k === 'for' ? d.against : d.topic;
@@ -212,18 +216,18 @@
             <div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>
             <div class="timebar${low ? ' is-low' : ''}"><div class="timebar__fill" style="width: ${pct.toFixed(1)}%"></div></div></section></div>`);
       }
-      case 'cheer': return led('the-room-decides', 'anim-sides2 anim-decide', ledHead(esc(d.topic), 122)
+      case 'cheer': return led('the-room-decides', 'anim-sides2 anim-decide', ledHead(Q, 122)
         + `<div class="sides sides--decide">${sidesCol('for', side('for'), true)}<div class="noise"><div class="noise__wave"></div><div class="noise__wave"></div><div class="noise__wave"></div><div class="noise__text">Make<br>some<br>noise</div></div>${sidesCol('against', side('against'), true)}</div>
           <div class="footline"><div class="footline__q">Who made the more compelling argument?</div></div>`);
       case 'won': {
         const sec = (k) => `<section class="side side--${k} ${d.winner === k ? 'is-lit is-winner' : 'is-dim'}">${d.winner === k ? BADGE : ''}<div class="side__label">${k === 'for' ? 'For' : 'Against'}</div>`
           + `<div class="side__names${longer(side(k), 8) ? ' side__names--long' : ''}">${side(k).map((n) => `<span>${esc(n)}</span>`).join('')}</div></section>`;
-        return led(`winner-${d.winner}`, 'anim-winner', ledHead(esc(d.topic), 127) + `<div class="versus versus--short">${sec('for')}${sec('against')}</div>`
+        return led(`winner-${d.winner}`, 'anim-winner', ledHead(Q, 127) + `<div class="versus versus--short">${sec('for')}${sec('against')}</div>`
           + `<div class="footline"><div class="verdict verdict--${d.winner}">${ledPair(side(d.winner))}<em>win the round</em></div></div>`);
       }
       case 'final': {
         const h = d.history || [];
-        const rows = h.map((x) => `<div class="recap__row recap__row--${x.winner}"><div class="recap__num">${x.round}</div><div class="recap__topic">${esc(x.topic)}</div>`
+        const rows = h.map((x) => `<div class="recap__row recap__row--${x.winner}"><div class="recap__num">${x.round}</div><div class="recap__topic">${esc(x.question || x.topic)}</div>`
           + `<div class="recap__pair">${(x[x.winner] || []).map(esc).join(' <span class="amp">&amp;</span> ')}</div><div class="tag tag--${x.winner}">${x.winner === 'for' ? 'For' : 'Against'}</div></div>`).join('');
         return led('final-results', 'anim-recap', `<header class="recap-head"><div class="kicker">${esc(sc.kicker || 'Lesser Evil')}</div><h1 class="title">${esc(sc.recapTitle || 'Tonight’s winners')}</h1></header>
           <div class="recap${h.length <= 5 ? ' recap--roomy' : ''}">${rows}</div>`);

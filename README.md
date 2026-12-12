@@ -71,22 +71,31 @@ can't touch the Vessels screens, drawn by `ledHTML` in `renderer/shared/screens.
 regenerate the stylesheet from its `styles.css` with `node tools/scope-design-css.js <styles.css>
 renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundled in `renderer/fonts`.
 
-- **Before the show**, type the debaters into `debate.names` in the show file. The topics are production's hard and
-  absurd Lesser Evil motions (`debate.topics`). Add, cut or reword them in the same file.
+- **The debaters:** type them in on the console's first debate card (one at a time, or several with commas). They're
+  saved straight away (`debaters.json` in the launcher's data folder, per show file) and are there next time; × takes
+  someone off the list, tapping a name sits them out tonight. Once you've typed any in, they replace `debate.names` in
+  the show file.
+- **The topics** (`debate.topics`) are crowd-friendly questions, each with its two positions:
+  `{"q": "Should pineapple go on pizza?", "for": "Pineapple belongs on pizza", "against": "Pineapple does NOT belong on
+  pizza", "bank": "classic"}`. The question is the headline; each side's position goes up with them. Add, cut or reword
+  them in the show file.
 - **The console is one panel** (a night with no phones gets it; the Vessels night keeps the full console). A strip
-  across the top shows where the night is. The card says what's on the screen, what to do now and what to say, with one
+  across the top shows where the night is; click any tab to go there (any screen of the night, any step the round has
+  reached: going back keeps what was decided, so going forward again lands where you were). The card says what's on the screen, what to do now and what to say, with one
   big button that does it (the same as Space). Two-way choices (For or Against, which side won) are two big buttons.
   The music and the emergency screens (Hold, Technical difficulties, Be right back: keys 1-3, Esc takes them down) sit
   along the bottom. There is no projector preview: watch the real screen.
 - **The debate cue (301)**, step by step:
   1. **Draw:** four names from the ticked pool, in two random pairs. Everyone goes once before anyone goes twice;
-     spare seats go to repeats, at random. Untick anyone who isn't here; **Redraw** swaps the four before the toss.
-  2. **Topic:** pick one on the card, then **Reveal**. Used topics are greyed out but can still be picked. Or type
-     **your own**: what the For side says and what the Against side says (**Copy** drops the For line into the Against
-     box to change a word; left blank, Against is the For line with "not" after should, must, can, will, is or are).
-     Each speech shows its side's wording, with its own words lit; the recap keeps the For line.
-  3. **Coin toss:** a light chase between the two pairs (about 5 s) stops on the winners. Tap **For** or **Against**
-     for them.
+     spare seats go to repeats, at random. Or **choose the four**: a dropdown per seat (Pair 1 vs Pair 2); seats left on
+     Random are drawn. Untick anyone who isn't here. Before the toss, **Redraw at random** or **Choose the four** again.
+  2. **Topic:** pick one on the card, then **Reveal**: the question goes up. Used topics are greyed out but can still
+     be picked. Or type **your own**: the question, what the For side says and what the Against side says (**Copy**
+     drops the For line into the Against box to change a word; left blank, Against is the For line with "not" after
+     should, must, can, will, is or are). The Sides screen shows each team's position under its label, and each speech
+     shows its side's, with its own words lit.
+  3. **Coin toss:** a light chase between the two pairs (about 5 s) stops on the winners, who then have the screen to
+     themselves while they choose. Tap **For** or **Against** for them.
   4. **Sides:** For is green on the left, Against is purple on the right, always.
   5. **Speeches:** green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (`debate.times`).
      5 (S5) adds 30 s, and the card can add 15 s or restart the clock.
@@ -94,8 +103,9 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
      change it).
   7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
      After that, Space moves on to the next cue.
-- **The music plays itself** (`debate.music`): the main theme / lobby bed from the draw, the 2v2 bed from the first
-  speech, the lobby again once a winner is crowned, and the champion music under the final results. **The sounds**
+- **The music plays itself** (`debate.music`): the main theme (`lobby`) for the doors, the 2v2 track (`setup`) from
+  the draw to the sides, Sudden Death (`opener`) from the first opener, the Final (`closer`) from the first closer, the
+  voting music (`vote`) while the room cheers, the lobby again once a winner is crowned, and the champion music under the final results. **The sounds**
   (`debate.sounds`) play on the topic, the coin, a speaker's time running out and the winner.
 
 ```

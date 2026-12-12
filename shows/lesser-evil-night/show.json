@@ -66,300 +66,430 @@
     ],
     "topics": [
       {
-        "text": "Everyone should be slightly itchy at all times, everywhere",
+        "q": "Should pineapple go on pizza?",
+        "for": "Pineapple belongs on pizza",
+        "against": "Pineapple does NOT belong on pizza",
+        "bank": "classic"
+      },
+      {
+        "q": "Are dogs better than cats?",
+        "for": "Dogs are better than cats",
+        "against": "Dogs are NOT better than cats",
+        "bank": "classic"
+      },
+      {
+        "q": "Should toilet paper hang over the roll?",
+        "for": "Toilet paper should hang over the roll",
+        "against": "Toilet paper should NOT hang over the roll",
+        "bank": "classic"
+      },
+      {
+        "q": "Should ketchup be kept in the fridge?",
+        "for": "Ketchup should be kept in the fridge",
+        "against": "Ketchup should NOT be kept in the fridge",
+        "bank": "classic"
+      },
+      {
+        "q": "Is cold pizza better than hot pizza?",
+        "for": "Cold pizza is better than hot pizza",
+        "against": "Cold pizza is NOT better than hot pizza",
+        "bank": "classic"
+      },
+      {
+        "q": "Should you make your bed every day?",
+        "for": "You should make your bed every day",
+        "against": "You should NOT make your bed every day",
+        "bank": "classic"
+      },
+      {
+        "q": "Is it rude to call without texting first?",
+        "for": "Calling without texting first is rude",
+        "against": "Calling without texting first is NOT rude",
+        "bank": "classic"
+      },
+      {
+        "q": "Should breakfast be served all day?",
+        "for": "Breakfast should be served all day",
+        "against": "Breakfast should NOT be served all day",
+        "bank": "classic"
+      },
+      {
+        "q": "Is summer better than winter?",
+        "for": "Summer is better than winter",
+        "against": "Summer is NOT better than winter",
+        "bank": "classic"
+      },
+      {
+        "q": "Are early birds better than night owls?",
+        "for": "Early birds are better than night owls",
+        "against": "Early birds are NOT better than night owls",
+        "bank": "classic"
+      },
+      {
+        "q": "Should the toilet seat always be put down?",
+        "for": "The toilet seat should always be put down",
+        "against": "The toilet seat should NOT always be put down",
+        "bank": "classic"
+      },
+      {
+        "q": "Should phones be banned at the dinner table?",
+        "for": "Phones should be banned at the dinner table",
+        "against": "Phones should NOT be banned at the dinner table",
+        "bank": "classic"
+      },
+      {
+        "q": "Is the book always better than the movie?",
+        "for": "The book is always better than the movie",
+        "against": "The book is NOT always better than the movie",
+        "bank": "classic"
+      },
+      {
+        "q": "Is the movie theater better than watching at home?",
+        "for": "The movie theater is better than watching at home",
+        "against": "The movie theater is NOT better than watching at home",
+        "bank": "classic"
+      },
+      {
+        "q": "Is a morning shower better than a night one?",
+        "for": "A morning shower is better than a night one",
+        "against": "A morning shower is NOT better than a night one",
+        "bank": "classic"
+      },
+      {
+        "q": "Is it OK to recline your seat on a plane?",
+        "for": "Reclining your plane seat is OK",
+        "against": "Reclining your plane seat is NOT OK",
+        "bank": "classic"
+      },
+      {
+        "q": "Is it OK to wear pajamas to the grocery store?",
+        "for": "Wearing pajamas to the grocery store is OK",
+        "against": "Wearing pajamas to the grocery store is NOT OK",
+        "bank": "classic"
+      },
+      {
+        "q": "Should the work week be four days?",
+        "for": "The work week should be four days",
+        "against": "The work week should NOT be four days",
+        "bank": "classic"
+      },
+      {
+        "q": "Should most meetings have been an email?",
+        "for": "Most meetings should have been an email",
+        "against": "Most meetings should NOT have been an email",
+        "bank": "classic"
+      },
+      {
+        "q": "Is working from home better than the office?",
+        "for": "Working from home is better than the office",
+        "against": "Working from home is NOT better than the office",
+        "bank": "classic"
+      },
+      {
+        "q": "Should the driver pick the music?",
+        "for": "The driver should pick the music",
+        "against": "The driver should NOT pick the music",
+        "bank": "classic"
+      },
+      {
+        "q": "Is it rude to leave someone on read?",
+        "for": "Leaving someone on read is rude",
+        "against": "Leaving someone on read is NOT rude",
+        "bank": "classic"
+      },
+      {
+        "q": "Should the check always be split evenly?",
+        "for": "The check should always be split evenly",
+        "against": "The check should NOT always be split evenly",
+        "bank": "classic"
+      },
+      {
+        "q": "Is a beach vacation better than a city trip?",
+        "for": "A beach vacation is better than a city trip",
+        "against": "A beach vacation is NOT better than a city trip",
+        "bank": "classic"
+      },
+      {
+        "q": "Should Christmas decorations go up in November?",
+        "for": "Christmas decorations should go up in November",
+        "against": "Christmas decorations should NOT go up in November",
+        "bank": "classic"
+      },
+      {
+        "q": "Should the milk go in before the cereal?",
+        "for": "The milk should go in before the cereal",
+        "against": "The milk should NOT go in before the cereal",
+        "bank": "classic"
+      },
+      {
+        "q": "Is it OK to be fashionably late?",
+        "for": "Being fashionably late is OK",
+        "against": "Being fashionably late is NOT OK",
+        "bank": "classic"
+      },
+      {
+        "q": "Should dessert come before dinner?",
+        "for": "Dessert should come before dinner",
+        "against": "Dessert should NOT come before dinner",
+        "bank": "classic"
+      },
+      {
+        "q": "Is coffee better than tea?",
+        "for": "Coffee is better than tea",
+        "against": "Coffee is NOT better than tea",
+        "bank": "classic"
+      },
+      {
+        "q": "Should couples sleep under separate blankets?",
+        "for": "Couples should sleep under separate blankets",
+        "against": "Couples should NOT sleep under separate blankets",
+        "bank": "classic"
+      },
+      {
+        "q": "Is posting photos of your food annoying?",
+        "for": "Posting photos of your food is annoying",
+        "against": "Posting photos of your food is NOT annoying",
+        "bank": "classic"
+      },
+      {
+        "q": "Should guests take their shoes off indoors?",
+        "for": "Guests should take their shoes off indoors",
+        "against": "Guests should NOT take their shoes off indoors",
+        "bank": "classic"
+      },
+      {
+        "q": "Should whoever cooks skip the dishes?",
+        "for": "Whoever cooks should skip the dishes",
+        "against": "Whoever cooks should NOT skip the dishes",
+        "bank": "classic"
+      },
+      {
+        "q": "Is crunchy peanut butter better than smooth?",
+        "for": "Crunchy peanut butter is better than smooth",
+        "against": "Crunchy peanut butter is NOT better than smooth",
+        "bank": "classic"
+      },
+      {
+        "q": "Should homework be banned?",
+        "for": "Homework should be banned",
+        "against": "Homework should NOT be banned",
+        "bank": "classic"
+      },
+      {
+        "q": "Is Monday the worst day of the week?",
+        "for": "Monday is the worst day of the week",
+        "against": "Monday is NOT the worst day of the week",
+        "bank": "classic"
+      },
+      {
+        "q": "Is a hot dog a sandwich?",
+        "for": "A hot dog is a sandwich",
+        "against": "A hot dog is NOT a sandwich",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should have one nostril blocked at all times",
+        "q": "Is cereal a soup?",
+        "for": "Cereal is a soup",
+        "against": "Cereal is NOT a soup",
         "bank": "absurd"
       },
       {
-        "text": "All beds should be faintly and permanently moist",
+        "q": "Should socks be allowed with sandals?",
+        "for": "Socks with sandals should be allowed",
+        "against": "Socks with sandals should NOT be allowed",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should wake at 3am nightly and stay awake",
+        "q": "Is water wet?",
+        "for": "Water is wet",
+        "against": "Water is NOT wet",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should have a small persistent cough with no cause",
+        "q": "Does a straw have two holes?",
+        "for": "A straw has two holes",
+        "against": "A straw does NOT have two holes",
         "bank": "absurd"
       },
       {
-        "text": "All phone batteries should die at 34 percent",
+        "q": "Is a waffle just a fancy pancake?",
+        "for": "A waffle is just a fancy pancake",
+        "against": "A waffle is NOT just a fancy pancake",
         "bank": "absurd"
       },
       {
-        "text": "All wifi should drop for one second every four minutes",
+        "q": "Is a muffin just a cupcake for breakfast?",
+        "for": "A muffin is just a cupcake for breakfast",
+        "against": "A muffin is NOT just a cupcake for breakfast",
         "bank": "absurd"
       },
       {
-        "text": "Every song should stop 12 seconds before it ends",
+        "q": "Is a block of cheese a loaf of milk?",
+        "for": "A block of cheese is a loaf of milk",
+        "against": "A block of cheese is NOT a loaf of milk",
         "bank": "absurd"
       },
       {
-        "text": "Every film should be black and white",
+        "q": "Is one horse-sized duck scarier than 100 duck-sized horses?",
+        "for": "One horse-sized duck is scarier than 100 tiny horses",
+        "against": "One horse-sized duck is NOT scarier than 100 tiny horses",
         "bank": "absurd"
       },
       {
-        "text": "All books should come with one important page missing",
+        "q": "Do fish have necks?",
+        "for": "Fish have necks",
+        "against": "Fish do NOT have necks",
         "bank": "absurd"
       },
       {
-        "text": "Every conversation should end mid-sentence",
+        "q": "Should GIF be said with a hard G?",
+        "for": "GIF should be said with a hard G",
+        "against": "GIF should NOT be said with a hard G",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should be assigned a laugh they cannot change",
+        "q": "Should Pluto be a planet again?",
+        "for": "Pluto should be a planet again",
+        "against": "Pluto should NOT be a planet again",
         "bank": "absurd"
       },
       {
-        "text": "All phones should ring at maximum volume during funerals only",
+        "q": "Did the chicken come before the egg?",
+        "for": "The chicken came before the egg",
+        "against": "The chicken did NOT come before the egg",
         "bank": "absurd"
       },
       {
-        "text": "Every hangover should last exactly as long as the night did",
+        "q": "Should Santa's elves get paid?",
+        "for": "Santa's elves should get paid",
+        "against": "Santa's elves should NOT get paid",
         "bank": "absurd"
       },
       {
-        "text": "Every text you regret sending should be resent on its anniversary, annually",
+        "q": "Should superheroes pay for the damage they cause?",
+        "for": "Superheroes should pay for the damage they cause",
+        "against": "Superheroes should NOT pay for the damage they cause",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should relive their worst decision in real time once a year",
+        "q": "Is Darth Vader the worst dad ever?",
+        "for": "Darth Vader is the worst dad ever",
+        "against": "Darth Vader is NOT the worst dad ever",
         "bank": "absurd"
       },
       {
-        "text": "Every birthday should be announced with the years you have left",
+        "q": "Are clowns scary?",
+        "for": "Clowns are scary",
+        "against": "Clowns are NOT scary",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should hear a countdown they cannot turn off",
+        "q": "Should naps be allowed at work?",
+        "for": "Naps should be allowed at work",
+        "against": "Naps should NOT be allowed at work",
         "bank": "absurd"
       },
       {
-        "text": "Every mirror should show you at your current age plus thirty",
+        "q": "Should offices have slides instead of stairs?",
+        "for": "Offices should have slides instead of stairs",
+        "against": "Offices should NOT have slides instead of stairs",
         "bank": "absurd"
       },
       {
-        "text": "Every good memory should fade twice as fast as every bad one",
+        "q": "Is flying a better power than invisibility?",
+        "for": "Flying is a better power than invisibility",
+        "against": "Flying is NOT a better power than invisibility",
         "bank": "absurd"
       },
       {
-        "text": "All holidays should be spent doing your job unpaid",
+        "q": "Is visiting the past better than the future?",
+        "for": "Visiting the past is better than the future",
+        "against": "Visiting the past is NOT better than the future",
         "bank": "absurd"
       },
       {
-        "text": "Backing into a parking spot should be a legally recognized flex",
+        "q": "Should juggling be taught in every school?",
+        "for": "Juggling should be taught in every school",
+        "against": "Juggling should NOT be taught in every school",
         "bank": "absurd"
       },
       {
-        "text": "Saturdays should be abolished",
+        "q": "Would movies be better as musicals?",
+        "for": "Movies would be better as musicals",
+        "against": "Movies would NOT be better as musicals",
         "bank": "absurd"
       },
       {
-        "text": "Eye contact longer than 3 seconds should legally mean you're in love",
+        "q": "Should money be made of chocolate?",
+        "for": "Money should be made of chocolate",
+        "against": "Money should NOT be made of chocolate",
         "bank": "absurd"
       },
       {
-        "text": "All fonts except Comic Sans should be illegal",
+        "q": "Should high fives replace handshakes?",
+        "for": "High fives should replace handshakes",
+        "against": "High fives should NOT replace handshakes",
         "bank": "absurd"
       },
       {
-        "text": "Silence should be legally classified as music",
+        "q": "Should people be allowed barefoot anywhere?",
+        "for": "People should be allowed to go barefoot anywhere",
+        "against": "People should NOT be allowed to go barefoot anywhere",
         "bank": "absurd"
       },
       {
-        "text": "Everyone should be required to eat lunch alone",
+        "q": "Should adults be allowed on bouncy castles?",
+        "for": "Adults should be allowed on bouncy castles",
+        "against": "Adults should NOT be allowed on bouncy castles",
         "bank": "absurd"
       },
       {
-        "text": "Whistling in public should carry a fine",
+        "q": "Is yodeling an underrated art form?",
+        "for": "Yodeling is an underrated art form",
+        "against": "Yodeling is NOT an underrated art form",
         "bank": "absurd"
       },
       {
-        "text": "Umbrellas should be banned. Embrace the rain",
+        "q": "Would a dragon make a better pet than a unicorn?",
+        "for": "A dragon would make a better pet than a unicorn",
+        "against": "A dragon would NOT make a better pet than a unicorn",
         "bank": "absurd"
       },
       {
-        "text": "The letter A should be removed from the alphabet",
+        "q": "Is ketchup a smoothie?",
+        "for": "Ketchup is a smoothie",
+        "against": "Ketchup is NOT a smoothie",
         "bank": "absurd"
       },
       {
-        "text": "Straws should only be distributed in pairs",
+        "q": "Do tomatoes belong in fruit salad?",
+        "for": "Tomatoes belong in fruit salad",
+        "against": "Tomatoes do NOT belong in fruit salad",
         "bank": "absurd"
       },
       {
-        "text": "All cars must be painted the same shade of beige",
+        "q": "Is a mermaid more fish than human?",
+        "for": "A mermaid is more fish than human",
+        "against": "A mermaid is NOT more fish than human",
         "bank": "absurd"
       },
       {
-        "text": "All apps must close at 8pm sharp",
+        "q": "Do sandwiches taste better cut in triangles?",
+        "for": "Sandwiches taste better cut in triangles",
+        "against": "Sandwiches do NOT taste better cut in triangles",
         "bank": "absurd"
       },
       {
-        "text": "Every selfie must be approved by a panel of three strangers",
+        "q": "Should dogs wear clothes?",
+        "for": "Dogs should wear clothes",
+        "against": "Dogs should NOT wear clothes",
         "bank": "absurd"
       },
       {
-        "text": "Boneless wings should be legally renamed chicken nuggets",
+        "q": "Is the floor just a big shelf?",
+        "for": "The floor is just a big shelf",
+        "against": "The floor is NOT just a big shelf",
         "bank": "absurd"
-      },
-      {
-        "text": "Replying 'K' should be a perfectly acceptable response",
-        "bank": "absurd"
-      },
-      {
-        "text": "Every staircase must have exactly one trick step",
-        "bank": "absurd"
-      },
-      {
-        "text": "All meetings must be conducted while walking in a circle",
-        "bank": "absurd"
-      },
-      {
-        "text": "Shoes must be removed to enter any building, including stadiums",
-        "bank": "absurd"
-      },
-      {
-        "text": "Cheese should be a controlled substance available by prescription",
-        "bank": "absurd"
-      },
-      {
-        "text": "All statues must be updated yearly to reflect current fashion",
-        "bank": "absurd"
-      },
-      {
-        "text": "All receipts must be read aloud dramatically before payment",
-        "bank": "absurd"
-      },
-      {
-        "text": "Hold music should be replaced with someone playing the recorder poorly",
-        "bank": "absurd"
-      },
-      {
-        "text": "All movie trailers must reveal the ending",
-        "bank": "absurd"
-      },
-      {
-        "text": "Voice memo replies should be acceptable for every text",
-        "bank": "hard"
-      },
-      {
-        "text": "Ghosting after one bad date should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Friends who are always late should pay for dinner",
-        "bank": "hard"
-      },
-      {
-        "text": "Correcting grammar in casual conversation should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Toasters should be the only acceptable wedding gift",
-        "bank": "hard"
-      },
-      {
-        "text": "You should tell your friends when their kid is misbehaving",
-        "bank": "hard"
-      },
-      {
-        "text": "Fully reclining your seat should be allowed on any flight",
-        "bank": "hard"
-      },
-      {
-        "text": "Hosts should be allowed to assign guests chores at dinner parties",
-        "bank": "hard"
-      },
-      {
-        "text": "Work should count as a valid reason to skip your best friend's bachelor party",
-        "bank": "hard"
-      },
-      {
-        "text": "All old women should be allowed to refer to babies as delicious",
-        "bank": "hard"
-      },
-      {
-        "text": "Asking a couple to move their wedding date for you should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Breaking up over text should be acceptable no matter how long the relationship was",
-        "bank": "hard"
-      },
-      {
-        "text": "Staying friends with your friend's ex should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Dating a friend's ex should be fair game after one day",
-        "bank": "hard"
-      },
-      {
-        "text": "Discussing politics at Thanksgiving should be encouraged",
-        "bank": "hard"
-      },
-      {
-        "text": "Correcting your boss in front of the team should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "You should never warn your work friend when they're about to be fired",
-        "bank": "hard"
-      },
-      {
-        "text": "Taking the last cup of coffee without brewing more should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Microwaving fish at the office should be praised",
-        "bank": "hard"
-      },
-      {
-        "text": "Telling people their hobby is a waste of money should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Adults should be allowed to trick-or-treat without a kid",
-        "bank": "hard"
-      },
-      {
-        "text": "Asking someone's age directly should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Asking why someone is still single should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "You should be allowed to tell friends their dog is badly trained",
-        "bank": "hard"
-      },
-      {
-        "text": "Wicked the musical should be declared overrated",
-        "bank": "hard"
-      },
-      {
-        "text": "Charging a planning fee for organizing every group trip should be standard",
-        "bank": "hard"
-      },
-      {
-        "text": "Leaving a group chat without explanation should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "You should tell someone when their partner is rude to waitstaff",
-        "bank": "hard"
-      },
-      {
-        "text": "Eating before arriving at a dinner party should be acceptable",
-        "bank": "hard"
-      },
-      {
-        "text": "Leaving a party without saying goodbye to the host should be acceptable",
-        "bank": "hard"
       }
     ],
     "times": {
@@ -368,7 +498,10 @@
     },
     "music": {
       "lobby": 1,
-      "debate": 2,
+      "setup": 2,
+      "opener": 4,
+      "closer": 5,
+      "vote": 6,
       "champion": 3
     },
     "sounds": {
@@ -387,13 +520,28 @@
       },
       {
         "button": 2,
-        "name": "2v2",
+        "name": "Setup (2v2)",
         "file": "../../../Vessels_6_12/le-main-rounds.mp3"
       },
       {
         "button": 3,
         "name": "Champion",
         "file": "../../../Vessels_6_12/end_results_music.mp3"
+      },
+      {
+        "button": 4,
+        "name": "Openers (Sudden Death)",
+        "file": "../../../Vessels_6_12/le-sudden-death-loop.mp3"
+      },
+      {
+        "button": 5,
+        "name": "Closers (Final)",
+        "file": "../../../Vessels_6_12/le-final-loop.mp3"
+      },
+      {
+        "button": 6,
+        "name": "The vote (cheering)",
+        "file": "../../../Vessels_6_12/le_voting_music.mp3"
       }
     ],
     "stingers": [

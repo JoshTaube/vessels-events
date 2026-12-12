@@ -116,7 +116,10 @@ function check(obj, dir, exists) {
       const tp = Array.isArray(dbt.topics) ? dbt.topics : null;
       if (!tp) err('"debate.topics" is a list of For / Against topics.');
       else {
-        tp.forEach((t, i) => { if (!String((typeof t === 'string' ? t : t && t.text) || '').trim()) err(`Debate topic #${i + 1} has no text.`); });
+        tp.forEach((t, i) => {
+          if (!String((typeof t === 'string' ? t : t && (t.for || t.text)) || '').trim()) err(`Debate topic #${i + 1} has no "for" (the For side's position).`);
+          else if (t && typeof t === 'object' && t.q != null && !String(t.q).trim()) err(`Debate topic #${i + 1}'s question ("q") is empty.`);
+        });
         if (!tp.length) warn('No debate topics yet.');
       }
       Object.entries(dbt.times || {}).forEach(([k, v]) => {
@@ -125,7 +128,7 @@ function check(obj, dir, exists) {
       });
       const btns = new Set(((obj.music && obj.music.tracks) || []).map((t) => t && t.button));
       Object.entries(dbt.music || {}).forEach(([k, v]) => {
-        if (!['lobby', 'debate', 'champion'].includes(k)) warn(`"debate.music.${k}" isn't a debate moment (lobby, debate, champion).`);
+        if (!['lobby', 'setup', 'opener', 'closer', 'vote', 'speech', 'debate', 'champion'].includes(k)) warn(`"debate.music.${k}" isn't a debate moment (lobby, setup, opener, closer, vote, champion).`);
         else if (!btns.has(v)) err(`"debate.music.${k}" is ${v}: no track has that button.`);
       });
       const nSt = Math.min(4, ((obj.music && obj.music.stingers) || []).length);

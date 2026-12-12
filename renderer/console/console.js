@@ -343,7 +343,7 @@
     const canPick = d.phase === 'drawn' || d.phase === 'topic';
     const used = V.topics.filter((t) => t.used).length;
     $('dbTopicN').textContent = `${V.topics.length - used} fresh of ${V.topics.length}` + (canPick ? '' : ' · pick after the draw');
-    const th = V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}"${canPick ? '' : ' disabled'} data-topic="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.text)}</button>`).join('');
+    const th = V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}"${canPick ? '' : ' disabled'} data-topic="${esc(t.text)}" title="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.q || t.text)}</button>`).join('');
     if ($('dbTopics')._html !== th) { $('dbTopics').innerHTML = th; $('dbTopics')._html = th; }
     // the pool
     $('dbPoolN').textContent = `${V.inPool} of ${V.names.length}`;
@@ -358,7 +358,23 @@
   const DSTEPS = ['Draw', 'Topic', 'Coin toss', 'Sides', 'Speeches', 'The vote', 'Winner', 'Final results'];
   const DSTEP = { ready: 0, drawn: 1, topic: 1, toss: 2, sides: 3, speech: 4, cheer: 5, won: 6, final: 7 };
   let soloOpen = null;   // a folded part of the step that's open: 'topics', 'pool'
-  const ct = { for: '', against: '' };   // the operator's own topic, as typed (kept across redraws)
+  const ct = { q: '', for: '', against: '' };
+  let nmTyped = '';   // the names box, as typed (kept across redraws)
+  let tq = '';        // the topic search, as typed
+  let pk = null;      // the four seats being chosen: [a, b, c, d] ('' = drawn at random); null: none chosen
+  // the topic search: every word typed has to be in the question or either side's line (case and accents ignored)
+  const fold1 = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function filterTopics() {
+    const box = $('sBody') && $('sBody').querySelector('.stopics'); if (!box) return;
+    const words = fold1(tq).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    box.querySelectorAll('button[data-topic]').forEach((b) => {
+      const hay = b._hay || (b._hay = fold1(b.textContent + ' ' + b.dataset.topic + ' ' + (b.dataset.against || '')));
+      const on = words.every((w) => hay.includes(w));
+      b.classList.toggle('hidden', !on); if (on) shown++;
+    });
+    const none = $('sBody').querySelector('.tpnone'); if (none) none.classList.toggle('hidden', shown > 0);
+  }   // the operator's own topic, as typed (kept across redraws)
   const put = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html; } };
 
   function soloStep(p) {
@@ -366,25 +382,40 @@
     const S = { kick: '', title: '', do: '', say: '', ctx: '', choice: '', go: null, more: '', body: '' };
     const title = (q) => fill(q.title, q, st);
     const pairs = () => `<div class="spairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
-    const topic = (pend) => d.topic ? `<div class="stopic${pend ? ' pend' : ''}">${pend ? '<i>Picked, not on screen yet</i>' : ''}${esc(d.topic)}${d.against && d.against !== d.topic ? `<small><b class="p">Against says</b> ${esc(d.against)}</small>` : ''}</div>` : '';
+    const topic = (pend) => d.topic ? `<div class="stopic${pend ? ' pend' : ''}">${pend ? '<i>Picked, not on screen yet</i>' : ''}${esc(d.question || d.topic)}${d.question ? `<small><b class="g">For</b> ${esc(d.topic)}</small>` : ''}${d.against && d.against !== d.topic ? `<small><b class="p">Against</b> ${esc(d.against)}</small>` : ''}</div>` : '';
     const sides = (live, win) => `<div class="ssides">${[['for', 'g', 'For', V.green], ['against', 'p', 'Against', V.purple]].map(([k, cls, lab, ns]) =>
       `<div class="sside ${cls}${live && live !== k ? ' dim' : ''}${win === k ? ' win' : ''}${win && win !== k ? ' dim' : ''}"><span>${lab}</span><b>${both(ns)}</b>${win === k ? '<em>Winner</em>' : ''}</div>`).join('')}</div>`;
     const btn = (attrs, label, cls) => `<button class="${cls || ''}" ${attrs}>${label}</button>`;
     const fresh = V ? V.names.filter((x) => x.on && !x.played).length : 0;
     const poolBox = () => `<div class="sbox"><div class="sboxh">Who’s in the draw <span class="quiet">${V.inPool} of ${V.names.length}</span>
-        <span class="dball"><button class="tbtn sm" data-all="1">All</button><button class="tbtn sm" data-all="0">None</button></span></div>
-      <div class="chips spool">${V.names.map((x) => `<button class="${x.on ? 'on' : ''}" data-name="${esc(x.name)}">${esc(x.name)}${x.played ? ` <i>${x.played}</i>` : ''}</button>`).join('')}</div>
-      <div class="hint">Tap a name to take them out of the draw (or put them back). The number is how many times they’ve debated.</div></div>`;
+        <span class="dball"><button class="tbtn sm" data-all="1">All</button><button class="tbtn sm" data-all="0">None</button><button class="tbtn sm" data-nmclear="1">Clear the list</button></span></div>
+      <div class="nmrow"><input id="nmIn" maxlength="300" placeholder="Type a name and press Enter (or several, with commas)"><button class="ctuse" data-nmadd="1">Add</button></div>
+      <div class="chips spool">${V.names.length ? V.names.map((x) => `<span class="nmchip${x.on ? ' on' : ''}"><button class="${x.on ? 'on' : ''}" data-name="${esc(x.name)}">${esc(x.name)}${x.played ? ` <i>${x.played}</i>` : ''}</button><button class="nmdel" data-del="${esc(x.name)}" title="Take ${esc(x.name)} off the list">×</button></span>`).join('') : '<span class="quiet">No names yet: type them in above.</span>'}</div>
+      <div class="hint">Names you add are saved for next time. Tap a name to sit them out tonight (tap again to put them back), × takes them off the list. The number is how many times they’ve debated.</div></div>`;
     const topicBox = () => { const used = V.topics.filter((t) => t.used).length;
-      return `<div class="sbox"><div class="sboxh">Topics <span class="quiet">${V.topics.length - used} not used yet</span></div>
-      <div class="stopics">${V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}" data-topic="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.text)}</button>`).join('')}</div></div>`; };
+      return `<div class="sbox stpick"><div class="sboxh">Choose a topic <span class="quiet">${V.topics.length - used} of ${V.topics.length} not used yet</span></div>
+      <div class="tpsearch"><input id="tpSearch" type="search" placeholder="Search the topics: pizza, cats, work…" autocomplete="off"></div>
+      <div class="tpnone hidden">No topics match. Try another word, or write your own on the left.</div>
+      <div class="stopics">${V.topics.map((t) => `<button class="${t.picked ? 'on' : ''}${t.used ? ' used' : ''}" data-topic="${esc(t.text)}" data-against="${esc(t.against || '')}" title="${esc(t.text)}">${t.bank ? `<i>${esc(t.bank)}</i>` : ''}${esc(t.q || t.text)}</button>`).join('')}</div></div>`; };
     // your own topic: what For says and what Against says. Copy drops the For line into the Against box to edit.
-    const customBox = () => `<div class="sbox scustom"><div class="sboxh">Your own topic <span class="quiet">${d.custom ? 'on now' : 'type both sides'}</span></div>
+    // choose the four and who pairs with whom: a dropdown per seat, Random leaves it to the draw
+    const seats = pk || ['', '', '', ''];
+    const pickBox = (use) => { const sel = (i) => `<select class="pkseat" data-seat="${i}"><option value="">Random</option>${V.names.map((x) =>
+        `<option value="${esc(x.name)}"${seats[i] === x.name ? ' selected' : ''}${seats.includes(x.name) && seats[i] !== x.name ? ' disabled' : ''}>${esc(x.name)}${x.on ? '' : ' (sitting out)'}${x.played ? ` · ${x.played}` : ''}</option>`).join('')}</select>`;
+      const n = seats.filter(Boolean).length;
+      return `<div class="sbox spick"><div class="sboxh">Choose the four <span class="quiet">${n ? `${n} chosen, ${4 - n} at random` : 'or leave them all on Random'}</span>
+        <span class="dball"><button class="tbtn sm" data-pkclear="1">All random</button></span></div>
+        <div class="pkrow"><div class="pkpair"><span class="pkl">Pair 1</span>${sel(0)}<b>&amp;</b>${sel(1)}</div><i>vs</i><div class="pkpair"><span class="pkl">Pair 2</span>${sel(2)}<b>&amp;</b>${sel(3)}</div></div>
+        <div class="hint">Pick a name for any seat; seats left on Random are drawn (the fewest turns first). Partners sit side by side.${use ? '' : ' The big button starts the round.'}</div>
+        ${use ? '<button class="ctuse pkuse" data-pkuse="1">Use these four</button>' : ''}</div>`; };
+    const split = () => `<div class="ssplit">${customBox()}${topicBox()}</div>`;
+    const customBox = () => `<div class="sbox scustom"><div class="sboxh">Write your own <span class="quiet">${d.custom ? 'on now' : 'the question, then each side'}</span></div>
+      <div class="ctrow"><label>Question</label><input id="ctQ" maxlength="120" placeholder="Should pineapple go on pizza?"><span></span></div>
       <div class="ctrow"><label class="g">For says</label><input id="ctFor" maxlength="120" placeholder="Pineapple belongs on pizza">
         <button class="ctcopy" data-copy="1" title="Copy the For line into the Against box">Copy ↓</button></div>
       <div class="ctrow"><label class="p">Against says</label><input id="ctAg" maxlength="120" placeholder="Pineapple does not belong on pizza">
         <button class="ctuse" data-custom="1">Use this topic</button></div>
-      <div class="hint">Leave Against blank and it becomes the For line with “not” after should, must, can, will, is or are.</div></div>`;
+      <div class="hint">The question goes up first; each side’s line goes up when they speak. Leave the question blank and the For line is the headline. Leave Against blank and it’s the For line with “not” after should, must, can, will, is or are.</div></div>`;
     const fold = (key, label) => `<button class="sfold${soloOpen === key ? ' on' : ''}" data-fold="${key}">${label} ${soloOpen === key ? '▴' : '▾'}</button>`;
 
     // an emergency screen is up: that's the only thing to do
@@ -409,23 +440,25 @@
     switch (d.phase) {
       case 'ready':
         S.title = 'Who’s debating tonight?';
-        S.do = 'Take out anyone who isn’t here. The draw picks four at random and pairs them up; everyone gets a turn before anyone goes twice.';
+        S.do = 'Choose the four and who pairs with whom, or leave the seats on Random: the draw picks the rest, and everyone gets a turn before anyone goes twice.';
         S.say = c.say ? fill(c.say, c, st) : '';
-        S.go = { label: nx.label }; S.body = poolBox(); break;
+        { const n = seats.filter(Boolean).length;
+          S.go = n ? { label: 'Start with these four' + (n < 4 ? ` (${4 - n} at random)` : ''), pick: true } : { label: nx.label + ' at random' }; }
+        S.body = pickBox(false) + poolBox(); break;
       case 'drawn':
         S.title = 'Pick a topic';
         S.do = d.topic ? 'Happy with it? Reveal it. (Tap another to change it.)' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
         S.ctx = pairs() + topic(true);
         S.go = { label: 'Reveal the topic', disabled: !d.topic };
-        S.more = btn('data-op="redraw"', 'Redraw the four') + fold('pool', 'Someone missing?');
-        S.body = (soloOpen === 'pool' ? poolBox() : '') + customBox() + topicBox(); break;
+        S.more = btn('data-op="redraw"', 'Redraw at random') + fold('pick', 'Choose the four') + fold('pool', 'Someone missing?');
+        S.body = (soloOpen === 'pick' ? pickBox(true) : '') + (soloOpen === 'pool' ? poolBox() : '') + split(); break;
       case 'topic':
         S.title = 'Read the topic out';
         S.do = 'It’s on the screen. When the room has it, flip the coin: the winners choose their side.';
         S.ctx = pairs() + topic();
         S.go = { label: 'Flip the coin' };
-        S.more = fold('topics', 'Change the topic') + btn('data-op="redraw"', 'Redraw the four');
-        S.body = soloOpen === 'topics' ? customBox() + topicBox() : ''; break;
+        S.more = fold('topics', 'Change the topic') + btn('data-op="redraw"', 'Redraw at random') + fold('pick', 'Choose the four');
+        S.body = soloOpen === 'topics' ? split() : soloOpen === 'pick' ? pickBox(true) : ''; break;
       case 'toss':
         if (!V.tossLanded) { S.title = 'The coin is in the air…'; S.do = 'Wait for it to land.'; S.ctx = pairs(); break; }
         S.title = `${both(d.pairs[d.toss.winner])} won the toss`;
@@ -471,7 +504,7 @@
 
   function renderSolo(p) {
     const ph = p.state && p.state.debate && p.state.debate.phase;
-    if (ph !== renderSolo.ph) { if (!(renderSolo.ph === 'drawn' && ph === 'topic' && soloOpen === 'pool')) soloOpen = null; renderSolo.ph = ph; }
+    if (ph !== renderSolo.ph) { if (!(renderSolo.ph === 'drawn' && ph === 'topic' && soloOpen === 'pool')) soloOpen = null; pk = null; renderSolo.ph = ph; }
     const show = p.show, on = isSolo(show);
     document.body.classList.toggle('solo', on);
     $('solo').classList.toggle('hidden', !on);
@@ -482,22 +515,31 @@
     show.cues.forEach((q, i) => {
       const at = i === curI, past = i < curI;
       if (q.screen && q.screen.type === 'debate') {
-        const k = at ? DSTEP[d.phase] : past ? 99 : -1;
-        prog += `<li class="grp${at ? ' at' : past ? ' done' : ''}"><span class="gl">${d.round ? 'Round ' + d.round : 'The debates'}</span><ol>${DSTEPS.map((s, j) =>
-          `<li class="${j < k ? 'done' : j === k ? 'cur' : ''}">${s}</li>`).join('')}</ol></li>`;
-      } else prog += `<li class="${at ? 'cur' : past ? 'done' : ''}">${esc(fill(q.title, q, st))}</li>`;
+        const k = at ? DSTEP[d.phase] : past ? 99 : -1, reach = (v.debate && v.debate.reach) || [];
+        const rn = d.phase === 'ready' ? d.round + 1 : d.round;
+        prog += `<li class="grp${at ? ' at' : past ? ' done' : ''}" data-jump="${esc(q.id)}"><span class="gl">${d.round || d.phase !== 'ready' ? 'Round ' + rn : 'The debates'}</span><ol>${DSTEPS.map((s, j) =>
+          `<li class="${j < k ? 'done' : j === k ? 'cur' : ''}${reach[j] ? '' : ' off'}" data-goto="${j}" title="${reach[j] ? (j === k ? 'On now' : 'Go to ' + s) : 'Not there yet'}">${s}</li>`).join('')}</ol></li>`;
+      } else prog += `<li class="${at ? 'cur' : past ? 'done' : ''}" data-jump="${esc(q.id)}" title="${at ? 'On now' : 'Put this up'}">${esc(fill(q.title, q, st))}</li>`;
     });
     put($('sProg'), prog);
     const S = soloStep(p);
     $('sCard').className = 'scard' + (st.safety && st.safety.full ? ' alarm' : '') + (S.after ? ' after' : '');
     put($('sKick'), esc(S.kick)); put($('sTitle'), S.title); put($('sDo'), esc(S.do));
     $('sSay').classList.toggle('hidden', !S.say); $('sSayTxt').textContent = S.say;
-    put($('sCtx'), S.ctx); put($('sChoice'), S.choice); put($('sMore'), S.more); put($('sBody'), S.body);
+    put($('sCtx'), S.ctx); put($('sChoice'), S.choice); const typing = document.activeElement && ['tpSearch', 'ctQ', 'ctFor', 'ctAg', 'nmIn'].includes(document.activeElement.id) ? document.activeElement : null;
+    const caret = typing ? typing.selectionStart : 0;
+    put($('sMore'), S.more); put($('sBody'), S.body);
     if ($('ctFor') && document.activeElement !== $('ctFor')) $('ctFor').value = ct.for;
     if ($('ctAg') && document.activeElement !== $('ctAg')) $('ctAg').value = ct.against;
+    if ($('ctQ') && document.activeElement !== $('ctQ')) $('ctQ').value = ct.q;
+    if ($('nmIn') && document.activeElement !== $('nmIn')) $('nmIn').value = nmTyped;
+    if ($('tpSearch') && document.activeElement !== $('tpSearch')) $('tpSearch').value = tq;
+    filterTopics();
+    // a redraw under the typing (a topic picked, a name added): the cursor stays in the box
+    if (typing && !typing.isConnected && $(typing.id)) { const el = $(typing.id); el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) {} }
     const g = $('sGo');
     g.classList.toggle('hidden', !S.go);
-    if (S.go) { $('sGoTxt').textContent = S.go.label; g.disabled = !!S.go.disabled; g.dataset.clear = S.go.clear ? '1' : ''; $('sGoKey').textContent = S.go.key || 'Space'; }
+    if (S.go) { $('sGoTxt').textContent = S.go.label; g.disabled = !!S.go.disabled; g.dataset.clear = S.go.clear ? '1' : ''; g.dataset.pick = S.go.pick ? '1' : ''; $('sGoKey').textContent = S.go.key || 'Space'; }
     // music and the emergency screens
     const M = p.music;
     $('sMus').textContent = M && M.track ? (M.fading ? 'Fading: ' : '') + M.track.name : 'Silence';
@@ -597,6 +639,7 @@
   // ---------------------------------------------------------------------------------------------
   // commands
   async function go(cueOnly) {
+    if (!cueOnly && pickArmed()) return pickGo();   // the four chosen on the card: Space starts the round with them
     $('goBtn').classList.add('hit'); setTimeout(() => $('goBtn').classList.remove('hit'), 120);
     const r = await send(cueOnly ? { type: 'go', cue: true } : { type: 'go' });
     if (r && r.error) toast(r.error, true);
@@ -672,24 +715,75 @@
   document.querySelector('#dbCard .dball').onclick = (e) => { const b = e.target.closest('[data-all]'); if (b) debate({ op: 'pool-all', on: b.dataset.all === '1' }); };
 
   // the one-panel console
-  $('sGo').onclick = () => { if ($('sGo').dataset.clear) send({ type: 'clear' }); else go(); };
+  const pickGo = async () => { const r = await send({ type: 'debate', op: 'pick', pairs: [[pk[0], pk[1]], [pk[2], pk[3]]] }); if (r && r.error) toast(r.error, true); else { pk = null; soloOpen = null; if (P) renderSolo(P); } };
+  const pickArmed = () => !!(P && isSolo(P.show) && pk && pk.some(Boolean) && P.state.debate && P.state.debate.phase === 'ready' && $('sGo').dataset.pick);
+  $('sGo').onclick = () => { if ($('sGo').dataset.clear) send({ type: 'clear' }); else if ($('sGo').dataset.pick) pickGo(); else go(); };
+  $('solo').addEventListener('change', (e) => {
+    if (!e.target.classList.contains('pkseat')) return;
+    pk = (pk || ['', '', '', '']).slice(); pk[+e.target.dataset.seat] = e.target.value; e.target.blur();
+    if (P) renderSolo(P);
+  });
   $('solo').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.id === 'sGo') return;
-    if (b.dataset.fold) { soloOpen = soloOpen === b.dataset.fold ? null : b.dataset.fold; if (P) renderSolo(P); return; }
+    if (b.dataset.fold) {
+      soloOpen = soloOpen === b.dataset.fold ? null : b.dataset.fold;
+      if (soloOpen === 'pick' && P && P.state.debate.pairs) pk = [].concat(...P.state.debate.pairs);   // start from the four up now
+      if (P) renderSolo(P); return;
+    }
     if (b.dataset.op) { if (b.dataset.op === 'final' || b.dataset.op === 'next-round') soloOpen = null; debate({ op: b.dataset.op, side: b.dataset.side }); return; }
     if (b.dataset.topic) { debate({ op: 'topic', text: b.dataset.topic }); return; }
     if (b.dataset.copy) { ct.against = ct.for; const a = $('ctAg'); a.value = ct.for; a.focus(); a.setSelectionRange(a.value.length, a.value.length); return; }
     if (b.dataset.custom) { useCustom(); return; }
     if (b.dataset.name) { debate({ op: 'pool', name: b.dataset.name }); return; }
+    if (b.dataset.nmadd) { addNames(); return; }
+    if (b.dataset.pkclear) { pk = null; if (P) renderSolo(P); return; }
+    if (b.dataset.pkuse) { if (!pk || !pk.some(Boolean)) { toast('Choose at least one name (or use Redraw at random)', true); return; } pickGo(); return; }
+    if (b.dataset.del) { send({ type: 'debaters', op: 'remove', name: b.dataset.del }); return; }
+    if (b.dataset.nmclear) { if (confirm('Clear the whole list of debaters? You can type them in again.')) send({ type: 'debaters', op: 'clear' }); return; }
     if (b.dataset.all) { debate({ op: 'pool-all', on: b.dataset.all === '1' }); return; }
     if (b.dataset.sting) { music('sting', +b.dataset.sting); return; }
     if (b.dataset.s) { safety(b.dataset.s); return; }
   });
-  const useCustom = () => { if (!ct.for.trim()) { toast('Type what the For side says first', true); $('ctFor').focus(); return; } debate({ op: 'custom', for: ct.for, against: ct.against }); };
-  $('solo').addEventListener('input', (e) => { if (e.target.id === 'ctFor') ct.for = e.target.value; if (e.target.id === 'ctAg') ct.against = e.target.value; });
+  const addNames = async () => {
+    if (!nmTyped.trim()) { toast('Type a name first', true); return; }
+    const r = await send({ type: 'debaters', op: 'add', names: nmTyped });
+    if (r && r.ok) { nmTyped = ''; if ($('nmIn')) { $('nmIn').value = ''; $('nmIn').focus(); } }
+  };
+  // the strip along the top: any screen of the night, any step of the round it has got to
+  const jumpTo = async (id, step) => {
+    if (!P) return;
+    const st = P.state, cur = st.started ? P.show.cues[st.i] : null;
+    if (id && (!cur || cur.id !== id)) {
+      let r = await send({ type: 'jump', cue: id });
+      if (r && r.error && /Locked/.test(r.error) && confirm(`${r.error}.\n\nGo there anyway?`)) r = await send({ type: 'jump', cue: id, force: true });
+      if (r && r.error) { toast(r.error, true); return; }
+    }
+    if (step == null) return;
+    const d = P.state.debate;
+    if (+step === 0 && d.pairs && !confirm(`Back to the draw? ${[].concat(...d.pairs).join(', ')} go back in the pool and the next draw picks four again.`)) return;
+    debate({ op: 'goto', step: +step });
+  };
+  $('sProg').addEventListener('click', (e) => {
+    const li = e.target.closest('[data-jump],[data-goto]'); if (!li) return;
+    const grp = li.closest('[data-jump]');
+    if (li.classList.contains('off')) {   // a step the round hasn't reached: the debates themselves, or why not
+      if (grp && !grp.classList.contains('at')) jumpTo(grp.dataset.jump);
+      else toast(li.title === 'Not there yet' ? `${li.textContent}: the round hasn’t got there yet` : li.title, true);
+      return;
+    }
+    jumpTo(grp && grp.dataset.jump, li.dataset.goto);
+  });
+  const useCustom = () => { if (!ct.for.trim()) { toast('Type what the For side says first', true); $('ctFor').focus(); return; } debate({ op: 'custom', question: ct.q, for: ct.for, against: ct.against }); };
+  $('solo').addEventListener('input', (e) => { if (e.target.id === 'tpSearch') { tq = e.target.value; filterTopics(); } if (e.target.id === 'nmIn') nmTyped = e.target.value; if (e.target.id === 'ctQ') ct.q = e.target.value; if (e.target.id === 'ctFor') ct.for = e.target.value; if (e.target.id === 'ctAg') ct.against = e.target.value; });
   $('solo').addEventListener('keydown', (e) => {
+    if (e.target.id === 'tpSearch' && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tq = ''; e.target.value = ''; filterTopics(); return; }
+    if (e.target.id === 'tpSearch' && e.key === 'Enter') {   // Enter picks the first match
+      e.preventDefault(); const b = $('sBody').querySelector('.stopics button[data-topic]:not(.hidden)'); if (b) debate({ op: 'topic', text: b.dataset.topic }); return;
+    }
     if (e.key !== 'Enter') return;
-    if (e.target.id === 'ctFor') { e.preventDefault(); $('ctAg').focus(); }
+    if (e.target.id === 'nmIn') { e.preventDefault(); addNames(); }
+    else if (e.target.id === 'ctQ') { e.preventDefault(); $('ctFor').focus(); }
+    else if (e.target.id === 'ctFor') { e.preventDefault(); $('ctAg').focus(); }
     else if (e.target.id === 'ctAg') { e.preventDefault(); e.target.blur(); useCustom(); }
   });
   $('sFade').onclick = () => music('fade');

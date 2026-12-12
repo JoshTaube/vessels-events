@@ -297,3 +297,10 @@
 /* Lesser Evil in green and purple (le-debate.css, all under .led): keep the screens above from reaching into it */
 .stage .led .sub { margin-top: 0; }
 .stage .led { position: absolute; inset: 0; }
+/* the Sides screen: each team's position under its label ("Pineapple belongs on pizza" / "… does NOT belong …") */
+.stage .led .sides__pos { width: 760px; min-height: 2.3em; margin: -6px auto 22px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-topic); font-style: italic; font-weight: 600; font-size: 36px; line-height: 1.15; color: var(--cream); text-align: center; text-wrap: balance; text-transform: none; letter-spacing: 0; }
+.stage .led .sides__pos .stance { font-weight: 800; }
+/* the toss has landed: the winners alone, centre stage, while they call For or Against */
+.stage .led .faceoff__pair--solo { left: 50%; }
+.stage .led .anim-chosen .faceoff__pair--solo.chase__pair { animation: led-chase-win 1.6s ease-in-out infinite; }   /* (no rise: it would undo the centring) */

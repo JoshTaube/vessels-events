@@ -57,6 +57,10 @@ function loadShow(file, opts) {
   problems = { errors: r.errors, warnings: r.warnings, file };
   if (!r.show) { broadcast(); return false; }   // a bad file never replaces a good one mid-show
   show = r.show;
+  // the debaters typed in on the console (saved per show file, beside the launcher's state rather than in the show
+  // file, so updating the show never loses them): they replace the show file's list
+  const typed = store.read('debaters.json', {})[show.file];
+  if (show.debate && Array.isArray(typed)) show.debate.names = typed.slice();
   // the audience QR, made here once (works offline). A night with no phones (the debate night) has none
   show.audience.qr = show.online ? QR.svg(show.audience.url) : null;
   settings.showFile = show.file; store.write('settings.json', settings);
@@ -116,22 +120,35 @@ function act(action) {
 }
 
 // The debate night plays its own music and sounds as it goes (show.debate.music: track buttons; .sounds: stingers):
-// the lobby bed from the draw, the 2v2 bed from the first speech, the lobby again once a winner is crowned, the
+// the setup bed from the draw, the openers' bed from the first speech, the closers' from the first closer, the voting
+// bed while the room cheers, the lobby once a winner is crowned, the
 // champion music under the final results; the topic, the coin, a speaker's time running out and the winner's sting.
 function debateEffects(a, b, action) {
   if (!music || !show || !show.debate || !b) return;
-  const m = show.debate.music || {}, snd = show.debate.sounds || {};
+  const m0 = show.debate.music || {}, snd = show.debate.sounds || {};
+  // setup: the draw to the sides; opener: from the first opener; closer: from the first closer; vote: the cheering (each
+  // left out: the one before carries on). An older show file's "debate" track is both, and its setup is the lobby
+  const sp0 = m0.speech || (m0.setup ? null : m0.debate);
+  const m = { lobby: m0.lobby, setup: m0.setup || m0.lobby, opener: m0.opener || sp0, closer: m0.closer || m0.opener || sp0, vote: m0.vote, champion: m0.champion };
+  const speechBed = (s) => (s && s.n >= 2 ? m.closer : m.opener) || m.setup;
   const pa = a ? a.phase : 'ready', pb = b.phase;
   const track = (n) => { if (n) music.play(n); };
   const sting = (n) => { if (n) music.stinger(n); };
-  if (pb !== pa || (a && b.round !== a.round)) {
-    if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.lobby);
+  if (action && action.op === 'goto') {
+    if (pb !== pa) track({ ready: m.lobby, drawn: m.setup, topic: m.setup, toss: m.setup, sides: m.setup, speech: speechBed(b.speech), cheer: m.vote || m.closer || m.setup, won: m.lobby, final: m.champion }[pb]);
+    else if (pb === 'speech' && a && a.speech && a.speech.n !== b.speech.n) track(speechBed(b.speech));
+    if (pb === 'toss' && Date.now() - b.toss.at < 1000) { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }
+  } else if (pb !== pa || (a && b.round !== a.round)) {
+    if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.setup);
     else if (pb === 'topic' && pa === 'drawn') sting(snd.topic);
     else if (pb === 'toss') { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }   // the coin lands: GO's line changes
-    else if (pb === 'speech' && pa === 'sides') track(m.debate);
+    else if (pb === 'speech' && pa === 'sides') track(speechBed(b.speech));
+    else if (pb === 'cheer') track(m.vote);   // the room cheers over the voting bed
     else if (pb === 'won' && pa === 'cheer') { sting(snd.win); track(m.lobby); }
     else if (pb === 'final') track(m.champion);
   }
+  // the closers: the final bed takes over from the openers' one
+  if (!(action && action.op === 'goto') && pb === 'speech' && pa === 'speech' && a.speech && a.speech.n < 2 && b.speech.n >= 2) track(speechBed(b.speech));
   // a speaker's time running out: the time sound, once, when the clock hits zero (moved on before then: none)
   clearTimeout(debateEffects.t);
   const sp = pb === 'speech' && b.speech;
@@ -152,6 +169,35 @@ function debateGo() {
   if (nx.cue) return null;
   if (nx.why) { broadcast({ error: nx.why }); return { error: nx.why }; }
   return act({ type: 'debate', op: nx.action });
+}
+// The debaters, typed in on the night: add (one or several, commas or new lines), take one off, or clear the list.
+// Saved at once (debaters.json in the launcher's data folder, per show file) and back on the next start.
+function debaters(cmd) {
+  if (!show || !show.debate) return { error: 'This show has no debates' };
+  const d = state.debate || {}, list = show.debate.names.slice(), has = (n) => list.some((x) => x.toLowerCase() === n.toLowerCase());
+  const busy = new Set(['drawn', 'topic', 'toss', 'sides', 'speech', 'cheer'].includes(d.phase) ? [].concat(...(d.pairs || [])) : []);
+  let flash;
+  if (cmd.op === 'add') {
+    const add = [].concat(cmd.names || []).join('\n').split(/[\n,]+/).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (!add.length) return broadcast({ error: 'Type a name first' }), { error: 'Type a name first' };
+    const fresh = [], dup = [];
+    for (const n of add) { if (n.length > 30) return broadcast({ error: `Keep names under 30 letters (${n.slice(0, 30)}…)` }), { error: 'too long' }; (has(n) ? dup : fresh).push(n); if (!has(n)) list.push(n); }
+    flash = fresh.length ? `Added ${fresh.join(', ')}` + (dup.length ? ` (${dup.join(', ')} already in)` : '') : `${dup.join(', ')} already in`;
+  } else if (cmd.op === 'remove') {
+    const n = list.find((x) => x === cmd.name);
+    if (!n) return { error: 'No such name' };
+    if (busy.has(n)) { const e = `${n} is debating this round: finish it (or redraw) first`; broadcast({ error: e }); return { error: e }; }
+    list.splice(list.indexOf(n), 1); flash = `Took ${n} off the list`;
+  } else if (cmd.op === 'clear') {
+    const keep = list.filter((n) => busy.has(n));
+    list.length = 0; list.push(...keep);
+    flash = keep.length ? `List cleared (kept ${keep.join(', ')}: debating now)` : 'List cleared';
+  } else return { error: 'add, remove or clear' };
+  show.debate.names = list;
+  const all = store.read('debaters.json', {}); all[show.file] = list; store.write('debaters.json', all);
+  state.flash = { text: flash, at: Date.now() };
+  save(); broadcast();
+  return { ok: true };
 }
 const onDebate = () => { const c = curCue(); return !!(c && c.screen && c.screen.type === 'debate' && show.debate); };
 
@@ -521,6 +567,7 @@ async function command(cmd, fromConsole) {
     case 'music': return fromConsole ? musicCmd(cmd) : { error: 'console only' };
     // the debate card: the pool, the topic, the side the toss winners call, the winner, next round, final results
     case 'debate': return fromConsole ? act(Object.assign({}, cmd, { type: 'debate' })) : { error: 'console only' };
+    case 'debaters': return fromConsole ? debaters(cmd) : { error: 'console only' };
     case 'deck-test': {
       if (!fromConsole) return { error: 'console only' };
       deck.test = !!cmd.on; deck.last = null;
