@@ -61,6 +61,12 @@ function loadShow(file, opts) {
   // file, so updating the show never loses them): they replace the show file's list
   const typed = store.read('debaters.json', {})[show.file];
   if (show.debate && Array.isArray(typed)) show.debate.names = typed.slice();
+  // the topics added on the console during the night (topics.json, the same way): added to the show file's own
+  const extra = store.read('topics.json', {})[show.file];
+  if (show.debate && Array.isArray(extra)) {
+    const have = new Set(Debate.topics(show).map((t) => t.text.toLowerCase()));
+    show.debate.topics = (show.debate.topics || []).concat(extra.filter((t) => t && t.for && !have.has(String(t.for).toLowerCase())));
+  }
   // the audience QR, made here once (works offline). A night with no phones (the debate night) has none
   show.audience.qr = show.online ? QR.svg(show.audience.url) : null;
   settings.showFile = show.file; store.write('settings.json', settings);
@@ -198,6 +204,24 @@ function debaters(cmd) {
   show.debate.names = list;
   const all = store.read('debaters.json', {}); all[show.file] = list; store.write('debaters.json', all);
   state.flash = { text: flash, at: Date.now() };
+  save(); broadcast();
+  return { ok: true };
+}
+// a topic added on the console, any time (even mid-debate): onto the list at once, saved for the next start
+function addTopic(cmd) {
+  if (!show || !show.debate) return { error: 'This show has no debates' };
+  const tidy = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+  const f = tidy(cmd.for), q = tidy(cmd.question), a = tidy(cmd.against);
+  const no = (e) => (broadcast({ error: e }), { error: e });
+  if (!f) return no('Type the For position first');
+  if (f.length > 120 || q.length > 120 || a.length > 120) return no('Keep the topic under 120 characters');
+  if (Debate.topics(show).some((t) => t.text.toLowerCase() === f.toLowerCase())) return no('That topic is already on the list');
+  const t = { for: f, bank: 'added' };
+  if (q) t.q = q;
+  if (a && a.toLowerCase() !== f.toLowerCase()) t.against = a;
+  show.debate.topics = (show.debate.topics || []).concat([t]);
+  const all = store.read('topics.json', {}); all[show.file] = (all[show.file] || []).concat([t]); store.write('topics.json', all);
+  state.flash = { text: 'Topic added: ' + (q || f), at: Date.now() };
   save(); broadcast();
   return { ok: true };
 }
@@ -570,6 +594,7 @@ async function command(cmd, fromConsole) {
     // the debate card: the pool, the topic, the side the toss winners call, the winner, next round, final results
     case 'debate': return fromConsole ? act(Object.assign({}, cmd, { type: 'debate' })) : { error: 'console only' };
     case 'debaters': return fromConsole ? debaters(cmd) : { error: 'console only' };
+    case 'add-topic': return fromConsole ? addTopic(cmd) : { error: 'console only' };
     case 'deck-test': {
       if (!fromConsole) return { error: 'console only' };
       deck.test = !!cmd.on; deck.last = null;

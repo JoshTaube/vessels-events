@@ -385,3 +385,7 @@
 .stage .led .prep__team--against { align-items: flex-start; text-align: left; }
 /* the preps' GET READY: as on the speeches, in capitals, clear of the bar */
 .stage .led .prep .clock.is-ready { font-size: 190px; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; }
+/* the draw: ROUND N at the top, up from the start (the names then come one by one) */
+.stage .led .drawn-round { top: 150px; }
+.stage .led .drawn-round .kicker { font-size: 72px; gap: 40px; color: var(--gold-hi); text-shadow: 0 0 40px rgba(var(--gold-rgb), .45); }
+.stage .led .drawn-round .kicker::before, .stage .led .drawn-round .kicker::after { width: 120px; height: 4px; background: var(--gold-hi); }

@@ -196,7 +196,7 @@
     const Q = esc(d.question || d.topic || '');   // the headline: the question, or (no question) the For position
     const side = (k) => d.pairs[d.sides[k]];
     switch (d.phase) {
-      case 'drawn': return led('the-debaters', 'anim-reveal', faceoff(d.pairs, null, true));
+      case 'drawn': return led('the-debaters', 'anim-reveal', `<header class="round-head drawn-round"><div class="kicker">Round ${d.round}</div></header>` + faceoff(d.pairs, null, true));   // the round is up first, then the names one by one
       case 'topic': return led('the-topic', 'anim-topic', `<div class="stage"><div class="gap-m"></div>
         <p class="motion">${d.question ? Q : `<span class="motion__q">“</span>${Q}<span class="motion__q">”</span>`}</p><div class="gap-l"></div>
         <div class="tvs">${d.pairs.map((ns, k) => `${k ? '<div class="tvs__vs">VS</div>' : ''}<div class="tvs__pair${longer(ns, 7) ? ' tvs__pair--long' : ''}">${ns.map((n) => `<div class="tvs__box"><div class="tvs__name">${nm(n)}</div></div>`).join('')}</div>`).join('')}</div></div>`);

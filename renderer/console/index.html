@@ -17,6 +17,14 @@
   <div class="tools">
     <label class="proj"><span class="lbl">Projector</span><select id="projSel" aria-label="Projector"></select></label>
     <div class="clock"><b id="clock">--:--</b><span id="runtime"></span></div>
+    <div class="menu" id="tpAdd"><button class="tbtn" id="tpAddBtn" aria-haspopup="true" title="Add a topic to tonight's list, any time">＋ Topic</button>
+      <div class="pop tpadd hidden" id="tpAddPop">
+        <div class="tpaddh">Add a topic <span>goes on the list now; this round carries on</span></div>
+        <input id="taQ" maxlength="120" placeholder="The question (optional): Should pineapple go on pizza?">
+        <div class="tarow"><input id="taFor" maxlength="120" placeholder="For: Pineapple belongs on pizza"><button id="taCopy" class="tacopy" title="Copy the For line into the Against box">Copy ↓</button></div>
+        <input id="taAg" maxlength="120" placeholder="Against (optional, worked out if blank)">
+        <div class="tpaddb"><button id="taAdd">Add to the list</button></div>
+      </div></div>
     <div class="menu"><button class="tbtn" id="menuBtn" aria-haspopup="true">Show ▾</button>
       <div class="pop hidden" id="menuPop"><button id="mOpen">Open show file…</button><button id="mReload">Reload show file</button><button id="mReset" class="warn">Start the show over…</button></div></div>
   </div>

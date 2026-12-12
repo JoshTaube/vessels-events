@@ -40,6 +40,7 @@
     if (!show) {
       $('board').classList.add('hidden'); $('empty').classList.remove('hidden');
       $('showName').textContent = 'No show loaded'; $('showMeta').textContent = '';
+      $('tpAdd').classList.add('hidden');
       const le = $('loadErrs');
       le.classList.toggle('hidden', !pr.errors.length);
       le.innerHTML = pr.errors.length ? `<b>${esc(pr.file || 'That file')} didn’t load:</b><br>${pr.errors.map(esc).join('<br>')}` : '';
@@ -48,6 +49,7 @@
     }
     $('empty').classList.add('hidden'); $('board').classList.remove('hidden');
     $('showName').textContent = show.name;
+    $('tpAdd').classList.toggle('hidden', !show.debate);   // ＋ Topic: debate nights only
     document.body.classList.toggle('gp', show.palette === 'green-purple');   // Lesser Evil in green and purple
     $('showMeta').textContent = [show.date, show.venue].filter(Boolean).join(' · ');
     const curSeg = v.current ? v.current.id.charAt(0) : '0';
@@ -716,6 +718,18 @@
   $('projSel').onchange = () => { const v = $('projSel').value; send({ type: 'set-display', id: v === 'auto' ? null : v === 'none' ? 'none' : Number(v) }); };
   $('menuBtn').onclick = (e) => { e.stopPropagation(); $('menuPop').classList.toggle('hidden'); };
   document.addEventListener('click', () => $('menuPop').classList.add('hidden'));
+  // ＋ Topic: add a topic any time (it stays open while you type; Esc or a click outside closes it)
+  const taClose = () => $('tpAddPop').classList.add('hidden');
+  $('tpAddBtn').onclick = (e) => { e.stopPropagation(); const pop = $('tpAddPop'); pop.classList.toggle('hidden'); if (!pop.classList.contains('hidden')) $(($('taQ').value || $('taFor').value) ? 'taFor' : 'taQ').focus(); };
+  $('tpAddPop').addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', taClose);
+  const taAdd = async () => {
+    const r = await send({ type: 'add-topic', question: $('taQ').value, for: $('taFor').value, against: $('taAg').value });
+    if (r && r.ok) { ['taQ', 'taFor', 'taAg'].forEach((id) => { $(id).value = ''; }); $('taQ').focus(); }
+  };
+  $('taAdd').onclick = taAdd;
+  $('taCopy').onclick = () => { const a = $('taAg'); a.value = $('taFor').value; a.focus(); a.setSelectionRange(a.value.length, a.value.length); };   // then change a word
+  $('tpAddPop').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); taAdd(); } else if (e.key === 'Escape') { e.preventDefault(); taClose(); } e.stopPropagation(); });
   $('mOpen').onclick = () => send({ type: 'open-show' });
   $('openBtn').onclick = () => send({ type: 'open-show' });
   $('mReload').onclick = async () => { const r = await send({ type: 'reload-show' }); toast(r && r.ok ? 'Show file reloaded' : (r && r.error) || 'Couldn’t reload', !(r && r.ok)); };
