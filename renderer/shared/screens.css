@@ -367,3 +367,21 @@
 /* a clock run out: TIME'S UP! in red */
 .stage .led .clock.is-zero { color: #ff4d5e; font-size: 200px; letter-spacing: .02em; margin-right: 0; white-space: nowrap; text-shadow: 0 0 70px rgba(255, 60, 80, .7); }
 .stage .dclock.over { font-size: 110px; white-space: nowrap; }
+/* For / Against?: one at a time, a quick snap up, held about two seconds, a snap back, then the other */
+.stage .led .footline__shout .tw { animation: led-tw-hold 5.6s infinite; }
+.stage .led .footline__shout .tw--against { animation-delay: 2.8s; }
+@keyframes led-tw-hold {
+  0% { transform: scale(1); animation-timing-function: cubic-bezier(.2, 1.4, .4, 1); }
+  4% { transform: scale(1.3); }
+  42% { transform: scale(1.3); animation-timing-function: cubic-bezier(.5, 0, .7, .4); }
+  47%, 100% { transform: scale(1); }
+}
+/* the sides set: everything pops in at once (no staggering) */
+.stage .led .anim-sides2, .stage .led .anim-sides2 * { animation-delay: 0s !important; }
+/* the preps: each team's players stacked, one full name a line */
+.stage .led .prep__teams { align-items: center; gap: 56px; }
+.stage .led .prep__team { display: flex; flex-direction: column; gap: 10px; white-space: nowrap; }
+.stage .led .prep__team--for { align-items: flex-end; text-align: right; }
+.stage .led .prep__team--against { align-items: flex-start; text-align: left; }
+/* the preps' GET READY: as on the speeches, in capitals, clear of the bar */
+.stage .led .prep .clock.is-ready { font-size: 190px; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; }

@@ -379,13 +379,20 @@ test('a minute to prepare: GO puts it before the openings and before the closing
   assert.equal(d.phase, 'sides');
   const go = () => { const nx = Debate.next(sh, d, t); const r = Debate.reduce(sh, d, { op: nx.action }, (t += 1000)); assert.equal(r.error, undefined, r.error); d = r.state; return nx; };
   assert.equal(go().action, 'prep'); assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'opener');
+  assert.equal(d.prep.start, null, 'Get ready first'); assert.equal(Debate.view(sh, d, t).prep.endsAt, null);
+  assert.equal(Debate.next(sh, d, t).action, 'clock', 'GO starts the minute');
+  const stage = { classList: { toggle() {} }, querySelectorAll: () => [] };
+  S.render(stage, { now: t, show: sh, state: { debate: d }, view: { current: { id: '301', screen: { type: 'debate', theme: 'lesser-evil' } } } });
+  assert.match(stage.innerHTML, /prepare their opening argument<span>Get ready<\/span>/);
+  go(); assert.ok(d.prep.start); assert.match(Debate.reduce(sh, d, { op: 'clock' }, t).error, /already running/);
   const v = Debate.view(sh, d, t); assert.equal(v.prep.secs, 60); assert.equal(v.prep.endsAt, d.prep.start + 60000);
   d = Debate.reduce(sh, d, { op: 'extend' }, t).state; assert.equal(d.prep.secs, 75, '+15 s works on prep too');
   assert.match(Debate.next(sh, d, t).label, /Green opener/);
   go(); assert.equal(d.phase, 'speech'); assert.equal(d.speech.n, 0);
   go(); go(); go(); assert.equal(d.speech.n, 1); assert.ok(d.speech.start);   // clock, purple opener, clock
   assert.match(Debate.next(sh, d, t).label, /prepare the closings/);
-  go(); assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'closer');
+  go(); assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'closer'); assert.equal(d.prep.start, null);
+  go(); assert.ok(d.prep.start, 'the closings\' minute starts on GO');
   go(); assert.equal(d.speech.n, 2, 'then the green closer');
   // the Speeches tab from before lands on the openings' prep
   ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 4)], seeded(6)));

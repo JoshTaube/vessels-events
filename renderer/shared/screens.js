@@ -132,7 +132,7 @@
           : d.phase === 'won' ? `<div class="dresult ${SIDE[d.winner].cls}"><b>${both(d.pairs[d.sides[d.winner]])}</b> win the round</div>`
           : d.phase === 'sides' ? '<div class="dnote">For speaks first</div>'
           : d.phase === 'prep' ? (() => { const pr = d.prep, w = prepWords(p.show, pr.part), e = pr.start + pr.secs * 1000;
-            return `<div class="dask">Both teams have ${w.time} to prepare their ${w.part} argument<span data-debate-end="${e}">${clockOf(e - p.now)}</span></div>`; })() : '';
+            return `<div class="dask">Both teams have ${w.time} to prepare their ${w.part} argument${pr.start ? `<span data-debate-end="${e}">${clockOf(e - p.now)}</span>` : '<span>Get ready</span>'}</div>`; })() : '';
         return scr('debate board ' + d.phase, le, `${kick(R)}${topic('top')}<div class="dboard">${side('for')}${side('against')}</div>${foot}`);
       }
       case 'final': {
@@ -216,14 +216,14 @@
       case 'sides': return led('sides-taken', 'anim-sides2', ledHead(Q, 160)
         + `<div class="sides">${sidesCol('for', side('for'), false, ledStance(d.topic, d.against, 'for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'), false, ledStance(d.against || d.topic, d.topic, 'against'))}</div><div class="footline"></div>`);
       case 'prep': {   // both teams get ready: the countdown, in the room's colours
-        const pr = d.prep, end = pr.start + pr.secs * 1000, left = end - p.now, w = prepWords(p.show, pr.part);
+        const pr = d.prep, end = pr.start + pr.secs * 1000, left = pr.start ? end - p.now : pr.secs * 1000, w = prepWords(p.show, pr.part);   // not started: Get ready
         const low = left < 10000, zero = left <= 0, pct = Math.max(0, Math.min(100, (left / (pr.secs * 1000)) * 100));
-        return led('prep-' + pr.part, 'anim-stage', ledHead(Q, 130) + `<section class="prep${zero ? ' is-time-up' : ''}" data-led-end="${end}" data-led-total="${pr.secs * 1000}">
+        return led('prep-' + pr.part, 'anim-stage', ledHead(Q, 130) + `<section class="prep${zero ? ' is-time-up' : ''}"${pr.start ? ` data-led-end="${end}" data-led-total="${pr.secs * 1000}"` : ''}>
           <div class="prep__pill">${w.part === 'opening' ? 'Opening' : 'Closing'} arguments</div>
           <p class="prep__line">Both teams have <b>${w.time}</b> to prepare their ${w.part} argument</p>
-          <div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>
+          ${pr.start ? `<div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>` : '<div class="clock is-ready">Get ready</div>'}
           <div class="timebar${low ? ' is-low' : ''}"><div class="timebar__fill" style="width: ${pct.toFixed(1)}%"></div></div>
-          <div class="prep__teams"><span class="prep__team prep__team--for">${ledPair(side('for'))}</span><i>vs</i><span class="prep__team prep__team--against">${ledPair(side('against'))}</span></div></section>`);
+          <div class="prep__teams"><span class="prep__team prep__team--for">${side('for').map((n) => `<span>${esc(n)}</span>`).join('')}</span><i>vs</i><span class="prep__team prep__team--against">${side('against').map((n) => `<span>${esc(n)}</span>`).join('')}</span></div></section>`);
       }
       case 'speech': {
         const sp = d.speech, k = sp.n % 2 ? 'against' : 'for', ns = side(k), end = sp.start + sp.secs * 1000, left = sp.start ? end - p.now : sp.secs * 1000;   // not started: full time, still

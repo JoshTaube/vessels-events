@@ -7,6 +7,7 @@
 // can't start while one is up. The duck and the volume reach the games too, as their TV master volume (0 to 100).
 'use strict';
 const path = require('path');
+const fs = require('fs');
 
 const DUCK_DB = -12;        // the host's mic: everything under it
 const STEP_DB = 3;          // one volume step
@@ -15,6 +16,7 @@ const CROSS_MS = 2000;      // a new track over the last
 const FADE_MS = 3000;       // Fade
 const GAME_FADE_MS = 2500;  // a game takes the projector
 const START_MS = 150;       // a first track (no click)
+const STINGER_BOOST = 1.25; // the sound effects, a quarter louder than the files (Josh, 2026-12-12), through a limiter
 const gainOf = (db) => Math.pow(10, db / 20);
 const fmtDb = (db) => (db === 0 ? 'full' : `${db} dB`);
 
@@ -35,7 +37,12 @@ function make(o) {
   function setBank(music) {
     tracks = ((music && music.tracks) || []).slice().sort((a, b) => a.button - b.button);
     stingers = ((music && music.stingers) || []).slice(0, 4);
+    sendStingers();
     change();
+  }
+  // each stinger's bytes, ahead: the audio window decodes them and plays them on the instant, boosted
+  function sendStingers() {
+    for (const s of stingers) if (s && s.file && !s.missing) fs.readFile(s.file, (err, data) => { if (!err) o.send({ type: 'stinger-data', url: o.url(s.file), data }); });
   }
 
   function play(button) {
@@ -82,7 +89,7 @@ function make(o) {
     const s = stingers[+n - 1];
     if (!s) return { error: `No stinger ${n}` };
     if (s.missing || !s.file) return { error: `${s.name || 'Stinger ' + n}: its file isn’t there` };
-    o.send({ type: 'stinger', url: o.url(s.file), gain: gainOf(st.db) });
+    o.send({ type: 'stinger', url: o.url(s.file), gain: gainOf(st.db) * STINGER_BOOST });
     return { ok: true, flash: s.name || `Stinger ${n}` };
   }
 
@@ -106,7 +113,7 @@ function make(o) {
     if (m.type === 'ready' || m.type === 'gone') {
       // a fresh audio window (first start, or after a crash): it has no track; give it the levels
       if (st.track) { const name = st.track.name; st.track = null; st.fading = false; if (m.type === 'gone') o.notice(`The music stopped (${name}): the audio restarted`, true); }
-      if (m.type === 'ready') o.send({ type: 'level', music: musicGain(), stingers: gainOf(st.db), ms: 0 });
+      if (m.type === 'ready') { o.send({ type: 'level', music: musicGain(), stingers: gainOf(st.db), ms: 0 }); sendStingers(); }
       change();
       return;
     }
@@ -140,4 +147,4 @@ function make(o) {
   return { setBank, play, fade, duck, vol, stinger, prime, test, gameOn, report, status, gameLevel };
 }
 
-module.exports = { make, gainOf, DUCK_DB, STEP_DB, MIN_DB, CROSS_MS, FADE_MS, GAME_FADE_MS };
+module.exports = { make, gainOf, STINGER_BOOST, DUCK_DB, STEP_DB, MIN_DB, CROSS_MS, FADE_MS, GAME_FADE_MS };

@@ -2,10 +2,12 @@
 //   play {id, url, loop, ms}   a new bed; whatever is playing fades out under it over ms
 //   fade {id, ms}              the bed fades out and stops ("stopped")
 //   level {music, stingers, ms} the volume (and the duck) for the beds, and for the stingers
-//   stinger {url, gain}        a one-shot over the bed
+//   stinger {url, gain}        a one-shot over the bed (gain can be over 1: decoded ones go through a limiter)
+//   stinger-data {url, data}   a stinger's bytes, sent ahead, decoded here so it plays on the instant
 //   test {gain}                a two-note chime, to check the room can hear the laptop
 // and hears back: ready, playing {pos, dur}, ended, stopped, error, out {label} (the output Windows plays to).
 // Plain audio elements, their volume moved by a timer: no Web Audio graph, so a local file is never "cross-origin".
+// (The stingers are the exception: their bytes come over IPC, so Web Audio can play them louder than full.)
 (function () {
   'use strict';
   const A = window.vessels.audio;
@@ -65,9 +67,35 @@
     }, 30);
   }
 
+  // the stingers in Web Audio: decoded ahead, a gain each, one limiter so the boost never clips
+  const bufs = new Map();   // url -> AudioBuffer
+  let sctx = null, limiter = null;
+  function sfx() {
+    if (!sctx) {
+      sctx = new AudioContext({ latencyHint: 'interactive' });
+      limiter = sctx.createDynamicsCompressor();
+      limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.1;
+      limiter.connect(sctx.destination);
+    }
+    if (sctx.state === 'suspended') sctx.resume().catch(() => {});
+    return sctx;
+  }
+  function stingerData(m) {
+    try {
+      const u8 = m.data instanceof Uint8Array ? m.data : new Uint8Array(m.data);
+      sfx().decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)).then((b) => bufs.set(m.url, b), () => {});
+    } catch (e) {}
+  }
+  function playBuf(buf, gain) {
+    const c = sfx(), src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; g.gain.value = Math.max(0, gain);
+    src.connect(g).connect(limiter); src.start();
+  }
   const primed = new Map();   // url -> an Audio already loaded, so a timed stinger (the buzzer) plays on the instant
   function prime(m) { if (primed.has(m.url)) return; const el = new Audio(m.url); el.preload = 'auto'; el.load(); primed.set(m.url, el); }
   function stinger(m) {
+    const buf = bufs.get(m.url);
+    if (buf) { try { playBuf(buf, m.gain != null ? m.gain : stings); return; } catch (e) {} }   // (else: a plain element, at most full)
     const ready = primed.get(m.url); if (ready) primed.delete(m.url);
     const el = ready || new Audio(m.url);
     el.volume = clamp(m.gain != null ? m.gain : stings);
@@ -111,6 +139,7 @@
     else if (m.type === 'level') level(m);
     else if (m.type === 'stinger') stinger(m);
     else if (m.type === 'prime') prime(m);
+    else if (m.type === 'stinger-data') stingerData(m);
     else if (m.type === 'test') test(m);
     else if (m.type === 'out?') out();
   });

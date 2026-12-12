@@ -476,8 +476,9 @@
       case 'prep': {   // both teams' minute to get ready, counting down on the projector
         const pr = V.prep, cl = pr.part === 'closer';
         S.title = `Prep: the ${cl ? 'closings' : 'openings'}`;
-        S.do = `Both teams have a minute to prepare their ${cl ? 'closing' : 'opening'} argument. When they’re ready (or the time’s up), GO puts up ${cl ? 'the green closer' : 'the green opener'}.`;
-        S.ctx = `<div class="sclock"><b data-end="${pr.endsAt}"></b></div>` + sides();
+        S.do = !pr.endsAt ? `GET READY is up. GO starts both teams’ minute to prepare their ${cl ? 'closing' : 'opening'} argument.`
+          : `Both teams are preparing their ${cl ? 'closing' : 'opening'} argument. When they’re ready (or the time’s up), GO puts up ${cl ? 'the green closer' : 'the green opener'}.`;
+        S.ctx = `<div class="sclock">${pr.endsAt ? `<b data-end="${pr.endsAt}"></b>` : `<b class="wait">${clock(pr.secs * 1000)}</b>`}</div>` + sides();
         S.go = { label: nx.label };
         S.more = btn('data-op="extend"', '+15 s'); break;
       }

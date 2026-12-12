@@ -131,7 +131,7 @@ function debateEffects(a, b, action) {
   const sp0 = m0.speech || (m0.setup ? null : m0.debate);
   const m = { lobby: m0.lobby, setup: m0.setup || m0.lobby, opener: m0.opener || sp0, closer: m0.closer || m0.opener || sp0, vote: m0.vote, champion: m0.champion };
   const speechBed = (s) => (s && s.n >= 2 ? m.closer : m.opener) || m.setup;
-  const prepBed = (p) => (p && p.part === 'closer' ? m.closer : m.setup) || m.setup;   // the final bed starts with the closings' prep
+  const prepBed = (p) => (p && p.part === 'closer' ? m.closer : m.opener) || m.setup;   // each speech bed starts with its minute of prep
   const pa = a ? a.phase : 'ready', pb = b.phase;
   const track = (n) => { if (n) music.play(n); };
   const sting = (n) => { if (n) music.stinger(n); };
@@ -143,8 +143,8 @@ function debateEffects(a, b, action) {
     if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.setup);
     else if (pb === 'topic' && pa === 'drawn') sting(snd.topic);
     else if (pb === 'toss') { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }   // the coin lands: GO's line changes
-    else if (pb === 'prep' && b.prep && b.prep.part === 'closer') track(m.closer);   // the closings' prep: the final bed starts here
-    else if (pb === 'speech' && (pa === 'sides' || pa === 'prep')) track(speechBed(b.speech));   // (the closings' bed is already on: it carries on)
+    else if (pb === 'prep') track(prepBed(b.prep));   // the openers' prep starts Sudden Death, the closings' prep the Final
+    else if (pb === 'speech' && (pa === 'sides' || pa === 'prep')) track(speechBed(b.speech));   // (already on from the prep: it carries on)
     else if (pb === 'cheer') track(m.vote);   // the room cheers over the voting bed
     else if (pb === 'won' && pa === 'cheer') { sting(snd.win); track(m.lobby); }
     else if (pb === 'final') track(m.champion);

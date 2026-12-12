@@ -42,7 +42,7 @@ test('a missing file or an empty button says so; stingers are the first 4', () =
   assert.match(t.m.play(7).error, /No track on button 7/);
   assert.equal(t.m.status().stingers.length, 4);
   assert.equal(t.m.stinger(2).flash, 'Chime');
-  assert.deepEqual(t.last('stinger'), { type: 'stinger', url: 'file:///m/chime.mp3', gain: 1 });
+  assert.deepEqual(t.last('stinger'), { type: 'stinger', url: 'file:///m/chime.mp3', gain: Music.STINGER_BOOST });
   assert.match(t.m.stinger(5).error, /No stinger 5/);
 });
 

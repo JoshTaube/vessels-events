@@ -50,7 +50,8 @@ What Phase 2 does:
   down for the host's mic) and the volume (3 dB steps). It plays through the laptop's main output: pick the PA in
   Windows' sound settings and the launcher follows (the card shows which output it's on). **The games keep their own
   music**: a track fades out when a game goes on the projector, and no track starts while one is up; Duck and the
-  volume reach the games too, and stingers play over them.
+  volume reach the games too, and stingers play over them. The stingers play a quarter louder than their files
+  (through a limiter, so they never clip), loaded ahead so they hit on the instant.
 - **The Stream Deck** (Phase 4, a 15-key MK.2 with Elgato's stock Hotkey action, no plugin): GO, Next cue, Back,
   Live, Panic, Auto, Hold, Close vote, +30 s, Duck, Fade and three stingers on the main page; the 8 tracks, the volume,
   the fourth stinger and GO again in a Music folder. The keys are F13 to F23 (Shift or Ctrl for the music), which
@@ -110,7 +111,7 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
   7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
      After that, Space moves on to the next cue.
 - **The music plays itself** (`debate.music`): the main theme (`lobby`) for the doors, the 2v2 track (`setup`) from
-  the draw to the sides, Sudden Death (`opener`) from the first opener, the Final (`closer`) from the closings' minute of prep, the
+  the draw to the sides, Sudden Death (`opener`) from the openers' minute of prep, the Final (`closer`) from the closings' minute of prep, the
   voting music (`vote`) while the room cheers, the lobby again once a winner is crowned, and the champion music under the final results. **The sounds**
   (`debate.sounds`) play on the topic, the coin, a speaker's time running out and the winner.
 
