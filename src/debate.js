@@ -14,7 +14,7 @@
 // Each round stands alone: no points.
 'use strict';
 
-const TIMES = { opener: 30, closer: 60 };
+const TIMES = { opener: 30, closer: 60, prep: 60 };   // prep: both teams, before the openings and before the closings
 const TOSS_MS = 5200;   // the toss on the projector (the light chase, 5.18 s); it ends on the winners
 const SPEECHES = [
   { side: 'for', part: 'opener', label: 'Green opener' },
@@ -22,10 +22,10 @@ const SPEECHES = [
   { side: 'for', part: 'closer', label: 'Green closer' },
   { side: 'against', part: 'closer', label: 'Purple closer' },
 ];
-const PHASES = ['ready', 'drawn', 'topic', 'toss', 'sides', 'speech', 'cheer', 'won', 'final'];
+const PHASES = ['ready', 'drawn', 'topic', 'toss', 'sides', 'prep', 'speech', 'cheer', 'won', 'final'];
 // The console's steps, in order (its tabs): each phase sits on one. 'goto' moves to any step the round has got to
 const STEPS = ['Draw', 'Topic', 'Coin toss', 'Sides', 'Speeches', 'The vote', 'Winner', 'Final results'];
-const STEP_OF = { ready: 0, drawn: 1, topic: 1, toss: 2, sides: 3, speech: 4, cheer: 5, won: 6, final: 7 };
+const STEP_OF = { ready: 0, drawn: 1, topic: 1, toss: 2, sides: 3, prep: 4, speech: 4, cheer: 5, won: 6, final: 7 };
 // which steps can be gone to now: the ones whose choices have been made (going back keeps the later ones, so going
 // forward again lands where the round was)
 const reach = (d) => [true, !!d.pairs, !!(d.pairs && d.topic), !!d.sides, !!d.sides, !!d.sides, !!d.winner, !!d.winner || d.phase === 'final'];
@@ -65,6 +65,8 @@ function initial() {
     used: [],          // topics argued tonight
     toss: null,        // { winner: 0 | 1, at }: the pair that won the toss
     sides: null,       // { for: 0 | 1, against: 0 | 1 }: which pair took which side
+    shown: 5,          // the draw screen: how much of the four is up (left 1, left 2, VS, right 1, right 2), one per GO
+    prep: null,        // { part: 'opener' | 'closer', start, secs }: both teams' minute to prepare, counting down
     speech: null,      // { n: 0-3, start, secs }: start null while their screen is up and the clock waits for GO
     winner: null,      // 'for' | 'against'
     hl: null,          // the cheer: the side in the spotlight ('for' | 'against'), the other greyed; null: both
@@ -122,7 +124,7 @@ function cue(show, d, rng) {
 function newRound(show, d, rng, pairs) {
   const r = pairs ? { pairs } : draw(show, d, rng);
   if (r.error) return r;
-  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
+  Object.assign(d, { round: d.round + 1, phase: 'drawn', pairs: r.pairs, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, prep: null, winner: null, shown: 0 });
   play(d);
   cue(show, d, rng);   // a topic ready to go: keep it, ↻ for another, or pick one
   return {};
@@ -133,11 +135,16 @@ function newRound(show, d, rng, pairs) {
 function next(show, d, now) {
   switch (d.phase) {
     case 'ready': return { action: 'draw', label: d.round ? 'Draw the next four' : 'Draw the first four' };
-    case 'drawn': return d.topic ? { action: 'reveal', label: 'Reveal the topic' } : { why: 'Pick a topic on the console' };
+    case 'drawn': {   // the four go up one at a time: left 1, left 2, VS, right 1, right 2; then the topic
+      const k = d.shown == null ? 5 : d.shown;
+      if (k < 5) return { action: 'show', label: 'Show ' + [d.pairs[0][0], d.pairs[0][1], 'VS', d.pairs[1][0], d.pairs[1][1]][k] };
+      return d.topic ? { action: 'reveal', label: 'Reveal the topic' } : { why: 'Pick a topic on the console' };
+    }
     case 'topic': return { action: 'flip', label: 'Flip the coin' };
     case 'toss': return now - d.toss.at < TOSS_MS ? { why: 'The coin is in the air' } : { why: 'The winners call it: tap For or Against' };
-    case 'sides': return { action: 'speak', label: 'Next: ' + SPEECHES[0].label };
-    case 'speech': return !d.speech.start ? { action: 'clock', label: 'Start the clock' } : d.speech.n < 3 ? { action: 'speak', label: 'Next: ' + SPEECHES[d.speech.n + 1].label } : { action: 'cheer', label: 'Ask the room: who was more compelling?' };
+    case 'sides': return { action: 'prep', label: 'Next: 1 minute to prepare' };
+    case 'prep': return { action: 'speak', label: 'Next: ' + SPEECHES[d.prep.part === 'closer' ? 2 : 0].label };
+    case 'speech': return !d.speech.start ? { action: 'clock', label: 'Start the clock' } : d.speech.n === 1 ? { action: 'prep', label: 'Next: 1 minute to prepare the closings' } : d.speech.n < 3 ? { action: 'speak', label: 'Next: ' + SPEECHES[d.speech.n + 1].label } : { action: 'cheer', label: 'Ask the room: who was more compelling?' };
     case 'cheer': return { why: 'Listen to the room, then tap the side that won' };
     case 'won': return { action: 'next-round', label: 'Next round' };
     case 'final': return { cue: true };
@@ -176,7 +183,7 @@ function reduce(show, state, action, now, rng) {
       const r = draw(show, d, rng);
       if (r.error) { play(d); return fail(r.error); }
       d.pairs = r.pairs; play(d);
-      Object.assign(d, { toss: null, sides: null, speech: null, winner: null });   // new faces: the toss and sides again
+      Object.assign(d, { toss: null, sides: null, speech: null, prep: null, winner: null, shown: d.phase === 'drawn' ? 0 : 5 });   // new faces: shown one by one, the toss and sides again
       return ok('Redrawn: ' + d.pairs.map((p) => p.join(' & ')).join(' vs '));
     }
     case 'pick': {   // the operator's four and who they pair with (blank seats at random): a new round, or this one's four
@@ -188,7 +195,7 @@ function reduce(show, state, action, now, rng) {
       const how = c.pairs.map((p) => p.join(' & ')).join(' vs ') + (c.random ? ` (${c.random} at random)` : '');
       if (fresh) { record(d); newRound(show, d, rng, c.pairs); return ok(`Round ${d.round}: ${how}`); }
       d.pairs = c.pairs; play(d);
-      Object.assign(d, { toss: null, sides: null, speech: null, winner: null });
+      Object.assign(d, { toss: null, sides: null, speech: null, prep: null, winner: null, shown: d.phase === 'drawn' ? 0 : 5 });
       return ok('The four: ' + how);
     }
     case 'topic': {   // pick the topic (before the toss); it goes up on Reveal
@@ -233,8 +240,23 @@ function reduce(show, state, action, now, rng) {
       d.phase = 'sides';
       return ok(`${d.pairs[w].join(' & ')} take ${action.side === 'for' ? 'For (green)' : 'Against (purple)'}`);
     }
+    case 'show': {   // the next of the four on the draw screen
+      if (d.phase !== 'drawn') return fail('The names are up');
+      const k = d.shown == null ? 5 : d.shown;
+      if (k >= 5) return fail('All four are up');
+      d.shown = k + 1;
+      return ok(d.shown === 3 ? 'VS' : 'Showing ' + [d.pairs[0][0], d.pairs[0][1], , d.pairs[1][0], d.pairs[1][1]][k]);
+    }
+    case 'prep': {   // both teams' minute to prepare: before the openings (from the sides), before the closings (after the purple opener)
+      const part = d.phase === 'sides' ? 'opener' : d.phase === 'speech' && d.speech.n === 1 ? 'closer' : null;
+      if (!part) return fail('Prep comes before the openings and before the closings');
+      d.prep = { part, start: now, secs: timesOf(show).prep };
+      d.phase = 'prep';
+      return ok(`${d.prep.secs} s to prepare the ${part === 'opener' ? 'openings' : 'closings'}`);
+    }
     case 'speak': {   // start the first speech, or the next one
-      if (d.phase === 'sides') d.speech = { n: 0, start: null, secs: secsOf(show, 0) };   // their screen first; GO again starts the clock
+      if (d.phase === 'prep') d.speech = { n: d.prep.part === 'closer' ? 2 : 0, start: null, secs: secsOf(show, d.prep.part === 'closer' ? 2 : 0) };
+      else if (d.phase === 'sides') d.speech = { n: 0, start: null, secs: secsOf(show, 0) };   // their screen first; GO again starts the clock
       else if (d.phase === 'speech' && d.speech.n < 3) d.speech = { n: d.speech.n + 1, start: null, secs: secsOf(show, d.speech.n + 1) };
       else return fail(d.phase === 'speech' ? 'That was the last speech: ask the room' : 'Not time for the speeches');
       d.phase = 'speech';
@@ -252,6 +274,7 @@ function reduce(show, state, action, now, rng) {
       return ok('Clock reset: GO starts it');
     }
     case 'extend': {
+      if (d.phase === 'prep') { d.prep.secs += action.secs || 15; return ok(`+${action.secs || 15} s to prepare`); }
       if (d.phase !== 'speech') return fail('No speech is on');
       d.speech.secs += action.secs || 15;
       return ok(`+${action.secs || 15} s`);
@@ -300,10 +323,10 @@ function reduce(show, state, action, now, rng) {
       switch (k) {
         case 0:   // before this round's draw: its four go back in the pool, the next draw is this round again
           if (d.pairs) { unplay(d); d.round = Math.max(0, d.round - 1); }
-          Object.assign(d, { phase: 'ready', pairs: null, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, winner: null });
+          Object.assign(d, { phase: 'ready', pairs: null, topic: null, question: null, against: null, custom: false, toss: null, sides: null, speech: null, prep: null, winner: null });
           return ok('Back to the draw');
         case 1:
-          d.phase = d.topic ? 'topic' : 'drawn';
+          d.phase = d.topic ? 'topic' : 'drawn'; d.shown = 5;
           if (d.topic && !d.used.includes(d.topic)) d.used.push(d.topic);
           return ok(d.topic ? 'The topic' : 'Pick a topic');
         case 2:
@@ -312,7 +335,8 @@ function reduce(show, state, action, now, rng) {
           d.phase = 'toss';
           return ok('The coin toss');
         case 3: d.phase = 'sides'; return ok('The sides');
-        case 4: {   // from before: the first speech; back from the vote: the last one. Fresh clock either way
+        case 4: {   // from before: the openings' prep; back from the vote: the last speech. Fresh clock either way
+          if (action.n == null && cur < 4) { d.prep = { part: 'opener', start: now, secs: timesOf(show).prep }; d.phase = 'prep'; return ok('Prep for the openings'); }
           const n = action.n != null ? Math.max(0, Math.min(3, +action.n)) : cur > 4 ? 3 : 0;
           d.speech = { n, start: null, secs: secsOf(show, n) };
           d.phase = 'speech';
@@ -337,6 +361,7 @@ function view(show, d, now) {
     inPool: pool(show, d).length,
     topics: topics(show).map((t) => ({ text: t.text, q: t.q, against: t.against, bank: t.bank || null, used: d.used.includes(t.text), picked: d.topic === t.text })),
     next: next(show, d, now),
+    prep: d.phase === 'prep' && d.prep ? { part: d.prep.part, secs: d.prep.secs, endsAt: d.prep.start + d.prep.secs * 1000 } : null,
     speech: d.speech ? Object.assign({}, SPEECHES[d.speech.n], { n: d.speech.n, secs: d.speech.secs, endsAt: d.speech.start ? d.speech.start + d.speech.secs * 1000 : null }) : null,
     green: pairOf(d, 'for'), purple: pairOf(d, 'against'),
     tossLanded: !!(d.toss && now - d.toss.at >= TOSS_MS - 200),

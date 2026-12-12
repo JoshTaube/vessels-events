@@ -119,18 +119,20 @@
             <div class="dface f0">${dpair(d.pairs[0])}</div><div class="dface f1">${dpair(d.pairs[1])}</div></div></div>
           <div class="dcall" style="animation-delay:${Math.max(0, TOSS_MS - t)}ms"><b>${both(d.pairs[w])}</b> win the toss<span>For or against?</span></div>`);
       }
-      case 'sides': case 'speech': case 'cheer': case 'won': {
+      case 'sides': case 'prep': case 'speech': case 'cheer': case 'won': {
         const sp = d.phase === 'speech' && d.speech, live = sp ? (sp.n % 2 ? 'against' : 'for') : null;
         const side = (k) => {
           const names = d.pairs[d.sides[k]], s = SIDE[k];
           const cls = ['dside', s.cls, live === k ? 'live' : live ? 'dim' : '', d.phase === 'won' ? (d.winner === k ? 'win' : 'dim') : ''].filter(Boolean).join(' ');
-          const clock = live === k ? `<div class="dpart">${PART[sp.n]}</div><div class="dclock"${sp.start ? ` data-debate-end="${sp.start + sp.secs * 1000}"` : ''}>${clockOf(sp.start ? sp.start + sp.secs * 1000 - p.now : sp.secs * 1000)}</div>` : '';
+          const clock = live === k ? `<div class="dpart">${PART[sp.n]}</div><div class="dclock"${sp.start ? ` data-debate-end="${sp.start + sp.secs * 1000}"` : ''}>${sp.start ? clockOf(sp.start + sp.secs * 1000 - p.now) : 'Get ready'}</div>` : '';
           const badge = d.phase === 'won' && d.winner === k ? '<div class="dwin">Winner</div>' : '';
           return `<div class="${cls}">${badge}<div class="dlab">${s.word}</div><div class="dnames">${names.map((n) => `<b>${esc(n)}</b>`).join('')}</div>${clock}</div>`;
         };
         const foot = d.phase === 'cheer' ? '<div class="dask">Who made the more compelling argument?<span>Make some noise</span></div>'
           : d.phase === 'won' ? `<div class="dresult ${SIDE[d.winner].cls}"><b>${both(d.pairs[d.sides[d.winner]])}</b> win the round</div>`
-          : d.phase === 'sides' ? '<div class="dnote">For speaks first</div>' : '';
+          : d.phase === 'sides' ? '<div class="dnote">For speaks first</div>'
+          : d.phase === 'prep' ? (() => { const pr = d.prep, w = prepWords(p.show, pr.part), e = pr.start + pr.secs * 1000;
+            return `<div class="dask">Both teams have ${w.time} to prepare their ${w.part} argument<span data-debate-end="${e}">${clockOf(e - p.now)}</span></div>`; })() : '';
         return scr('debate board ' + d.phase, le, `${kick(R)}${topic('top')}<div class="dboard">${side('for')}${side('against')}</div>${foot}`);
       }
       case 'final': {
@@ -181,18 +183,20 @@
       .map((x, k) => (k === 1 ? x : esc(x))).filter(Boolean).join(' ');
   }
   const ledHead = (html, top) => `<header class="round-head"${top ? ` style="top: ${top}px; position: absolute"` : ''}><p class="topic">${html}</p></header>`;
-  const faceoff = (pairs, extra) => `<div class="faceoff${extra ? ' chase' : ''}">${pairs.map((ns, k) =>
+  const faceoff = (pairs, extra, rv) => `<div class="faceoff${extra ? ' chase' : ''}">${pairs.map((ns, k) =>
     `<div class="faceoff__pair faceoff__pair--${k ? 'b' : 'a'}${longer(ns, 7) ? ' faceoff__pair--long' : ''}${extra ? ' ' + extra[k] : ''}"${extra && extra.style ? ` style="${extra.style}"` : ''}>`
-    + ns.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${nm(n)}</div></div>`).join('') + '</div>').join('')}<div class="faceoff__vs faceoff__vs--plain"><span>VS</span></div></div>`;
+    + ns.map((n, j) => `<div class="faceoff__box"${rv ? ` data-rv="${k ? 3 + j : j}"` : ''}><div class="faceoff__name">${nm(n)}</div></div>`).join('') + '</div>').join('')}<div class="faceoff__vs faceoff__vs--plain"${rv ? ' data-rv="2"' : ''}><span>VS</span></div></div>`;
   const sidesCol = (k, ns, meter, pos) => `<div class="sides__col sides__col--${k}${longer(ns, 7) ? ' sides__col--long' : ''}"><div class="sides__label">${k === 'for' ? 'For' : 'Against'}</div>${pos ? `<div class="sides__pos"><span>${pos}</span></div>` : ''}`
     + ns.map((n) => `<div class="sides__box"><div class="sides__name">${nm(n)}</div></div>`).join('') + (meter ? `<div class="meter">${'<i></i>'.repeat(14)}</div>` : '') + '</div>';
 
+  const prepWords = (show, part) => { const t = (show && show.debate && show.debate.times && show.debate.times.prep) || 60;
+    return { time: t % 60 ? t + ' seconds' : (t / 60) + (t === 60 ? ' minute' : ' minutes'), part: part === 'closer' ? 'closing' : 'opening' }; };
   function ledDebate(p, cue) {
     const d = (p.state && p.state.debate) || { phase: 'ready', round: 0 }, sc = cue.screen || {}, V = (p.view && p.view.debate) || {};
     const Q = esc(d.question || d.topic || '');   // the headline: the question, or (no question) the For position
     const side = (k) => d.pairs[d.sides[k]];
     switch (d.phase) {
-      case 'drawn': return led('the-debaters', 'anim-reveal', faceoff(d.pairs));
+      case 'drawn': return led('the-debaters', 'anim-reveal', faceoff(d.pairs, null, true));
       case 'topic': return led('the-topic', 'anim-topic', `<div class="stage"><div class="gap-m"></div>
         <p class="motion">${d.question ? Q : `<span class="motion__q">“</span>${Q}<span class="motion__q">”</span>`}</p><div class="gap-l"></div>
         <div class="tvs">${d.pairs.map((ns, k) => `${k ? '<div class="tvs__vs">VS</div>' : ''}<div class="tvs__pair${longer(ns, 7) ? ' tvs__pair--long' : ''}">${ns.map((n) => `<div class="tvs__box"><div class="tvs__name">${nm(n)}</div></div>`).join('')}</div>`).join('')}</div></div>`);
@@ -205,12 +209,22 @@
         }
         // landed: only the winners, centre stage, while they call For or Against
         const ws = d.pairs[w];
-        return led('chase-result', 'anim-chosen', ledHead(Q) + `<div class="faceoff chase"><div class="faceoff__pair faceoff__pair--solo chase__pair is-won${longer(ws, 7) ? ' faceoff__pair--long' : ''}">`
-          + ws.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${nm(n)}</div></div>`).join('') + '</div></div>'
-          + `<div class="footline"><div class="verdict verdict--gold">${ledPair(d.pairs[w])}<em>win the toss</em></div><div class="footline__shout">For or against?</div></div>`);
+        return led('chase-result', 'anim-chosen', ledHead(Q) + `<div class="faceoff chase"><div class="tosswon"><div class="faceoff__pair faceoff__pair--solo chase__pair is-won${longer(ws, 7) ? ' faceoff__pair--long' : ''}">`
+          + ws.map((n) => `<div class="faceoff__box"><div class="faceoff__name">${nm(n)}</div></div>`).join('') + '</div><div class="verdict verdict--gold"><em>win the toss</em></div></div></div>'   // "win the toss" just under the names
+          + `<div class="footline"><div class="footline__shout"><span class="tw tw--for">For</span> or <span class="tw tw--against">Against</span>?</div></div>`);
       }
       case 'sides': return led('sides-taken', 'anim-sides2', ledHead(Q, 160)
         + `<div class="sides">${sidesCol('for', side('for'), false, ledStance(d.topic, d.against, 'for'))}<div class="sides__vs">VS</div>${sidesCol('against', side('against'), false, ledStance(d.against || d.topic, d.topic, 'against'))}</div><div class="footline"></div>`);
+      case 'prep': {   // both teams get ready: the countdown, in the room's colours
+        const pr = d.prep, end = pr.start + pr.secs * 1000, left = end - p.now, w = prepWords(p.show, pr.part);
+        const low = left < 10000, zero = left <= 0, pct = Math.max(0, Math.min(100, (left / (pr.secs * 1000)) * 100));
+        return led('prep-' + pr.part, 'anim-stage', ledHead(Q, 130) + `<section class="prep${zero ? ' is-time-up' : ''}" data-led-end="${end}" data-led-total="${pr.secs * 1000}">
+          <div class="prep__pill">${w.part === 'opening' ? 'Opening' : 'Closing'} arguments</div>
+          <p class="prep__line">Both teams have <b>${w.time}</b> to prepare their ${w.part} argument</p>
+          <div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>
+          <div class="timebar${low ? ' is-low' : ''}"><div class="timebar__fill" style="width: ${pct.toFixed(1)}%"></div></div>
+          <div class="prep__teams"><span class="prep__team prep__team--for">${ledPair(side('for'))}</span><i>vs</i><span class="prep__team prep__team--against">${ledPair(side('against'))}</span></div></section>`);
+      }
       case 'speech': {
         const sp = d.speech, k = sp.n % 2 ? 'against' : 'for', ns = side(k), end = sp.start + sp.secs * 1000, left = sp.start ? end - p.now : sp.secs * 1000;   // not started: full time, still
         const mine = k === 'for' ? d.topic : (d.against || d.topic), other = k === 'for' ? d.against : d.topic;
@@ -219,7 +233,7 @@
           + `<div class="versus versus--solo"><section class="side side--${k} is-lit is-speaking${zero ? ' is-time-up' : ''}"${sp.start ? ` data-led-end="${end}" data-led-total="${sp.secs * 1000}"` : ''}>
             <div class="side__names${longer(ns, 8) ? ' side__names--long' : ''}">${ns.map((n) => `<span>${nm(n)}</span>`).join('')}</div>
             <div class="side__phase" style="width: 620px; height: 93px; font-size: 42px">${sp.n < 2 ? 'OPENING' : 'CLOSING'} STATEMENT</div>
-            <div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>
+            ${sp.start ? `<div class="clock${low ? ' is-low' : ''}${zero ? ' is-zero' : ''}">${clockOf(left)}</div>` : '<div class="clock is-ready">Get ready</div>'}
             <div class="timebar${low ? ' is-low' : ''}"><div class="timebar__fill" style="width: ${pct.toFixed(1)}%"></div></div></section></div>`);
       }
       case 'cheer': return led('the-room-decides', 'anim-sides2 anim-decide', ledHead(Q, 122)
@@ -227,8 +241,8 @@
           <div class="footline"><div class="footline__q">Who made the more compelling argument?</div></div>`);
       case 'won': {
         const sec = (k) => `<section class="side side--${k} ${d.winner === k ? 'is-lit is-winner' : 'is-dim'}">${d.winner === k ? BADGE : ''}<div class="side__label">${k === 'for' ? 'For' : 'Against'}</div>`
-          + `<div class="side__names${longer(side(k), 8) ? ' side__names--long' : ''}">${side(k).map((n) => `<span>${nm(n)}</span>`).join('')}</div></section>`;
-        return led(`winner-${d.winner}`, 'anim-winner', ledHead(Q, 127) + `<div class="versus versus--short">${sec('for')}${sec('against')}</div>`
+          + `<div class="side__names${side(k).some((n) => String(n).length > 18) ? ' side__names--long' : ''}">${side(k).map((n) => `<span>${esc(n)}</span>`).join('')}</div></section>`;   // a full name on one line, the two players stacked
+        return led(`winner-${d.winner}`, 'anim-winner', ledHead(Q, 127) + `<div class="versus versus--short versus--champ">${sec(d.winner)}</div>`
           + `<div class="footline"><div class="verdict verdict--${d.winner}">${ledPair(side(d.winner))}<em>win the round</em></div></div>`);
       }
       case 'final': {
@@ -389,6 +403,8 @@
   // is still the operator's secret, so picking one, ↻ or typing your own leaves the projector as it is until Reveal
   const debateKey = (d) => !d ? null : d.phase === 'drawn' ? [d.phase, d.round, d.pairs] : Object.assign({}, d, { hl: null });
   // the cheer's spotlight changes in place (no redraw), so the sides glide: one bigger, the other greyed
+  const revealIn = (stage, d) => { if (!stage.querySelectorAll) return; const k = d && d.phase === 'drawn' ? (d.shown == null ? 5 : d.shown) : 5;
+    stage.querySelectorAll('[data-rv]').forEach((el) => el.classList.toggle('rv-on', +el.dataset.rv < k)); };
   const spotlight = (stage, d) => { const el = stage.querySelector && stage.querySelector('.sides--decide'); if (!el) return; const h = d && d.phase === 'cheer' ? d.hl : null;
     el.classList.toggle('hl-for', h === 'for'); el.classList.toggle('hl-against', h === 'against'); };
   function render(stage, p) {
@@ -398,13 +414,13 @@
       p.show && p.show.cast && p.show.cast.map((c) => c.name + c.photoUrl), st.phones, voteKey(p), p.live && p.live.leWinner, p.live && p.live.mvp,
       v.current && v.current.screen && v.current.screen.type === 'debate' ? [debateKey(st.debate), v.debate && v.debate.tossLanded] : null]);
     stage._p = p;
-    if (stage._key === key) { spotlight(stage, st.debate); return tick(stage); }
+    if (stage._key === key) { spotlight(stage, st.debate); revealIn(stage, st.debate); return tick(stage); }
     stage._key = key;
     GP = !!(p.show && p.show.palette === 'green-purple');
     stage.classList.toggle('gp', GP);
     stage.innerHTML = `<div class="layer show">${screenHTML(p)}</div><div class="layer top">${safetyHTML(p)}</div><div class="layer qrl">${cornerHTML(p)}</div>`;
     stage.classList.toggle('held', !!(st.safety && st.safety.full));
-    spotlight(stage, st.debate);
+    spotlight(stage, st.debate); revealIn(stage, st.debate);
   }
   function tick(stage) {
     const p = stage._p, t = p && p.state && p.state.timer;

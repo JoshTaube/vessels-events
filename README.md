@@ -89,6 +89,7 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
   1. **Draw:** four names from the ticked pool, in two random pairs. Everyone goes once before anyone goes twice;
      spare seats go to repeats, at random. Or **choose the four**: a dropdown per seat (Pair 1 vs Pair 2); seats left on
      Random are drawn. Untick anyone who isn't here. Before the toss, **Redraw at random** or **Choose the four** again.
+     On the projector GO then puts the four up one at a time: left 1, left 2, VS, right 1, right 2 (each pops in).
   2. **Topic:** one is cued up at random with the draw (one not argued yet tonight); **↻** on it cues another, or choose
      one from the list (with a search). **Reveal** puts the question up; until then the projector stays on the four,
      whatever you pick. Used topics are greyed out but can still be picked. Or type **your own**: the question, what the For side says and what the Against side says (**Copy**
@@ -99,10 +100,12 @@ renderer/shared/le-debate.css`. Its fonts (Barlow Condensed, Fraunces) are bundl
      themselves while they choose. Tap **For** or **Against** for them.
   4. **Sides:** For is green on the left, Against is purple on the right, always. Full names stack, first over last.
   5. **Speeches:** green opener 30 s, purple opener 30 s, green closer 60 s, purple closer 60 s (`debate.times`).
-     GO puts the speaker's screen up with the clock stopped at full time; GO again starts the countdown.
+     Before the openers and again before the closers, GO gives both teams **a minute to prepare** (`debate.times.prep`):
+     a countdown on the projector, +15 s on the card. Each speech then opens on GET READY; GO starts its clock.
      5 (S5) adds 30 s, and the card can add 15 s or reset the clock (stopped, full time).
   6. **Cheer:** "Who made the more compelling argument?" **Highlight green** / **Highlight purple** puts one side
-     forward (a bit bigger, the other greyed) to get the room going; tap it again, or **Show both**, to clear it. Tap **Green wins** or **Purple wins** (tap the other to
+     forward (a bit bigger, the other greyed, its waveform on) to get the room going; tap it again, or **Show both**, to clear
+     it. **←** and **→** on the keyboard do the same. The winner screen then shows only the winners, centred. Tap **Green wins** or **Purple wins** (tap the other to
      change it).
   7. **Next round** draws the next four. **Final results** puts up every round's topic, its winners and their side.
      After that, Space moves on to the next cue.

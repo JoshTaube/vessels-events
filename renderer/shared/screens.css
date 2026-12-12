@@ -323,3 +323,42 @@
 .stage .led .sides--decide.hl-for .sides__col--for .meter, .stage .led .sides--decide.hl-against .sides__col--against .meter { visibility: visible; }
 /* a Lesser Evil screen's own .stage (the topic, the cards) isn't the projector's: no black box over the green and purple */
 .stage .led .stage { left: 0; top: var(--edge); right: 0; bottom: var(--edge); width: auto; height: auto; background: none; transform: none; overflow: visible; color: inherit; }
+/* the toss winners: partners side by side, centre stage (the line under them just says "win the toss") */
+.stage .led .faceoff__pair--solo { flex-direction: row; justify-content: center; gap: 40px; width: auto; }
+.stage .led .faceoff__pair--solo .faceoff__box { margin: 0; flex: none; }
+/* a speech before its clock starts: GET READY where the countdown will be */
+.stage .led .versus--solo .clock.is-ready { font-size: 190px; line-height: 1.6; letter-spacing: .06em; text-transform: uppercase; }
+/* prep: both teams' minute before the openings / the closings, in the room's colours (gold, the bar green into purple) */
+.stage .led .prep { position: absolute; left: 50%; top: 262px; width: 1400px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; --c-hi: var(--gold-hi); --c-rgb: var(--gold-rgb); }
+.stage .led .prep__pill { display: inline-flex; align-items: center; height: 70px; padding: 0 34px 0 calc(34px + .3em); border-radius: 999px; font: 800 32px/1 var(--font-label); letter-spacing: .3em; text-transform: uppercase; color: var(--ink); background: var(--gold); box-shadow: 0 0 40px rgba(var(--gold-rgb), .35); }
+.stage .led .prep__line { margin: 34px 0 0; font: italic 600 50px/1.2 var(--font-topic); color: var(--cream); }
+.stage .led .prep__line b { color: var(--gold-hi); font-weight: 700; }
+.stage .led .prep .clock { margin-top: 12px; }
+.stage .led .prep .timebar { width: 1180px; }
+.stage .led .prep .timebar__fill { background: linear-gradient(90deg, var(--for-hi), var(--against-hi)); box-shadow: none; }
+.stage .led .prep .timebar.is-low .timebar__fill { background: var(--gold-hi); }
+.stage .led .prep__teams { display: flex; align-items: baseline; gap: 28px; margin-top: 40px; font: 800 44px/1 var(--font-label); letter-spacing: .04em; text-transform: uppercase; }
+.stage .led .prep__teams i { font: italic 600 40px var(--font-topic); text-transform: none; color: var(--cream-2, var(--cream)); }
+.stage .led .prep__team--for { color: var(--for-hi); }
+.stage .led .prep__team--against { color: var(--against-hi); }
+.stage .led .prep .amp { font-family: var(--font-label); font-style: normal; font-weight: 800; font-size: 1em; }
+.stage .led .prep.is-time-up .clock { color: var(--gold-hi); }
+/* the winner screen: only the winners, centred */
+.stage .led .versus--champ { justify-content: center; }
+.stage .led .versus--champ .side { flex: 0 0 900px; }
+.stage .led .versus--champ .side { flex-basis: 1180px; }
+.stage .led .versus--champ .side__names span { white-space: nowrap; }
+.stage .led .versus--champ .side__names--long { font-size: 60px; }
+/* the draw screen, one GO at a time: left 1, left 2, VS, right 1, right 2 (each pops in; the rest wait unseen) */
+.stage .led .anim-reveal [data-rv]:not(.rv-on) { visibility: hidden; animation: none; }
+.stage .led .anim-reveal .faceoff__box[data-rv].rv-on { animation: led-box-reveal .55s var(--ease-out) both; animation-delay: 0s; }
+.stage .led .anim-reveal .faceoff__vs[data-rv].rv-on { animation: led-vs-in .45s var(--ease-pop) both; animation-delay: 0s; }
+/* the toss winners' question: For in green, against in purple, taking turns to grow */
+.stage .led .footline__shout .tw { display: inline-block; margin: 0 .2em; font-weight: 700; transform-origin: 50% 70%; animation: led-tw 1.6s ease-in-out infinite; }
+.stage .led .footline__shout .tw--for { color: var(--for-hi); text-shadow: 0 0 30px rgba(var(--for-rgb), .5); }
+.stage .led .footline__shout .tw--against { color: var(--against-hi); text-shadow: 0 0 30px rgba(var(--against-rgb), .5); animation-delay: -.8s; }
+@keyframes led-tw { 0%, 100% { transform: scale(1.28); } 50% { transform: scale(.94); } }
+/* the toss winners: "win the toss" sits just under their boxes; "For or against?" stays at the bottom */
+.stage .led .tosswon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.stage .led .tosswon .faceoff__pair--solo { position: static; transform: none; left: auto; top: auto; }
+.stage .led .tosswon .verdict { animation: led-rise .5s .3s var(--ease-out) both; }

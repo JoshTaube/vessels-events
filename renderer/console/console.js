@@ -323,6 +323,7 @@
     if (d.pairs && !d.sides) now = `<div class="dbpairs"><b>${both(d.pairs[0])}</b><i>vs</i><b>${both(d.pairs[1])}</b></div>`;
     if (d.sides) now = `<div class="dbsides"><span class="g${d.winner === 'for' ? ' win' : ''}">For · <b>${both(V.green)}</b></span><span class="p${d.winner === 'against' ? ' win' : ''}">Against · <b>${both(V.purple)}</b></span></div>`;
     if (d.topic) now += `<div class="dbtopic${d.phase === 'drawn' ? ' pend' : ''}">${d.phase === 'drawn' ? 'Picked (not up yet): ' : ''}${esc(d.topic)}</div>`;
+    if (V.prep) now += `<div class="dbspeech"><span>Prep: the ${V.prep.part === 'closer' ? 'closings' : 'openings'}</span><b data-end="${V.prep.endsAt}"></b></div>`;
     if (V.speech && d.phase === 'speech') now += `<div class="dbspeech ${V.speech.side === 'for' ? 'g' : 'p'}"><span>${esc(V.speech.label)} · ${V.speech.n + 1} of 4</span>${V.speech.endsAt ? `<b data-end="${V.speech.endsAt}"></b>` : `<b class="wait">${clock(V.speech.secs * 1000)}</b>`}</div>`;
     if (d.phase === 'toss') now += `<div class="dbcall"><b>${both(d.pairs[d.toss.winner])}</b> won the toss: For or Against?</div>`;
     if ($('dbNow')._html !== now) { $('dbNow').innerHTML = now; $('dbNow')._html = now; }
@@ -447,10 +448,10 @@
           S.go = n ? { label: 'Start with these four' + (n < 4 ? ` (${4 - n} at random)` : ''), pick: true } : { label: nx.label + ' at random' }; }
         S.body = `<div class="ssplit even">${poolBox()}${pickBox(false)}</div>`; break;   // names on the left, the pairings on the right
       case 'drawn':
-        S.title = 'Pick a topic';
-        S.do = d.topic ? 'A topic is cued up. Happy with it? Reveal it. ↻ for another at random, or choose one below.' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
+        S.title = nx.action === 'show' ? 'Meet the four' : 'Pick a topic';
+        S.do = nx.action === 'show' ? 'GO puts them up one at a time: left, left, VS, right, right. Meanwhile, the topic: one is cued up below (↻ for another).' : d.topic ? 'A topic is cued up. Happy with it? Reveal it. ↻ for another at random, or choose one below.' : 'Pick one below, or type your own. It stays off the screen until you reveal it.';
         S.ctx = pairs() + topic(true);
-        S.go = { label: 'Reveal the topic', disabled: !d.topic };
+        S.go = nx.action === 'show' ? { label: nx.label } : { label: 'Reveal the topic', disabled: !d.topic };
         S.more = btn('data-op="redraw"', 'Redraw at random') + fold('pick', 'Choose the four') + fold('pool', 'Someone missing?');
         S.body = (soloOpen === 'pick' ? pickBox(true) : '') + (soloOpen === 'pool' ? poolBox() : '') + split(); break;
       case 'topic':
@@ -470,8 +471,16 @@
         S.title = 'Sides are set';
         S.do = 'Each pair decides who opens and who closes. For goes first.';
         S.ctx = sides() + topic();
-        S.go = { label: 'Next: green opener' };
+        S.go = { label: nx.label };
         S.more = `<span class="quiet">Wrong side?</span>` + btn(`data-op="side" data-side="${d.sides.for === d.toss.winner ? 'against' : 'for'}"`, `${both(d.pairs[d.toss.winner])} chose ${d.sides.for === d.toss.winner ? 'Against' : 'For'}`); break;
+      case 'prep': {   // both teams' minute to get ready, counting down on the projector
+        const pr = V.prep, cl = pr.part === 'closer';
+        S.title = `Prep: the ${cl ? 'closings' : 'openings'}`;
+        S.do = `Both teams have a minute to prepare their ${cl ? 'closing' : 'opening'} argument. When they’re ready (or the time’s up), GO puts up ${cl ? 'the green closer' : 'the green opener'}.`;
+        S.ctx = `<div class="sclock"><b data-end="${pr.endsAt}"></b></div>` + sides();
+        S.go = { label: nx.label };
+        S.more = btn('data-op="extend"', '+15 s'); break;
+      }
       case 'speech': {
         const sp = V.speech;
         S.title = `${sp.label} <span class="quiet">${sp.n + 1} of 4</span>`;
@@ -483,11 +492,11 @@
       }
       case 'cheer':
         S.title = 'Let the room decide';
-        S.do = 'Who made the more compelling argument? Get them cheering for each side, then tap the side that was louder.';
+        S.do = 'Who made the more compelling argument? Get them cheering for each side, then tap the side that was louder. ← and → highlight green and purple.';
         S.say = 'Make some noise for green! … And for purple!';
         S.choice = btn('data-op="win" data-side="for"', `Green wins<small>${both(V.green)}</small>`, 'g') + btn('data-op="win" data-side="against"', `Purple wins<small>${both(V.purple)}</small>`, 'p');
         // the spotlight: one side bigger, the other greyed, to get the room going (tap again: both)
-        S.more = btn('data-op="highlight" data-side="for"', 'Highlight green', 'hlg' + (d.hl === 'for' ? ' on' : '')) + btn('data-op="highlight" data-side="against"', 'Highlight purple', 'hlp' + (d.hl === 'against' ? ' on' : ''))
+        S.more = btn('data-op="highlight" data-side="for"', 'Highlight green <kbd>←</kbd>', 'hlg' + (d.hl === 'for' ? ' on' : '')) + btn('data-op="highlight" data-side="against"', 'Highlight purple <kbd>→</kbd>', 'hlp' + (d.hl === 'against' ? ' on' : ''))
           + (d.hl ? btn('data-op="highlight"', 'Show both') : ''); break;
       case 'won': {
         const w = d.winner === 'for' ? V.green : V.purple;
@@ -830,6 +839,9 @@
     if (e.target.tagName === 'SELECT') e.target.blur();
     if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
     if (e.code === 'Space') { e.preventDefault(); go(e.shiftKey); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && P && P.state && P.state.debate && P.state.debate.phase === 'cheer') {
+      e.preventDefault(); debate({ op: 'highlight', side: e.key === 'ArrowLeft' ? 'for' : 'against' }); return;
+    }
     if (e.key === 'Escape') {
       if (picker) { picker = null; renderPicker(); return; }
       if (P && P.replay) { dir({ type: 'replay-live' }); return; }

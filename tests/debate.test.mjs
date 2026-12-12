@@ -43,7 +43,15 @@ test('a round runs draw, topic, toss, sides, four speeches, the cheer, a winner'
   step({ op: 'draw' });
   assert.equal(d.phase, 'drawn'); assert.equal(d.round, 1);
   assert.equal(new Set([].concat(...d.pairs)).size, 4, 'four different people, two pairs');
-  assert.ok(d.topic, 'a topic is cued up with the draw'); assert.equal(Debate.next(sh, d, t).action, 'reveal');
+  assert.ok(d.topic, 'a topic is cued up with the draw'); assert.equal(d.shown, 0);
+  // GO puts the four up one at a time: left 1, left 2, VS, right 1, right 2; then the topic
+  const labels = [];
+  for (let i = 0; i < 5; i++) { const nx = Debate.next(sh, d, t); assert.equal(nx.action, 'show'); labels.push(nx.label); step({ op: 'show' }); }
+  assert.deepEqual(labels, ['Show ' + d.pairs[0][0], 'Show ' + d.pairs[0][1], 'Show VS', 'Show ' + d.pairs[1][0], 'Show ' + d.pairs[1][1]]);
+  assert.match(Debate.reduce(sh, d, { op: 'show' }, t).error, /All four/);
+  assert.equal(Debate.next(sh, d, t).action, 'reveal');
+  step({ op: 'redraw' }); assert.equal(d.shown, 0, 'new faces: one at a time again');
+  for (let i = 0; i < 5; i++) step({ op: 'show' });
   const cued = d.topic; step({ op: 'shuffle' }); assert.ok(d.topic && d.topic !== cued, '↻ cues a different one');
   step({ op: 'topic', text: 'Ghosting should be acceptable' });
   assert.equal(Debate.next(sh, d, t).action, 'reveal');
@@ -182,7 +190,7 @@ test('the projector draws each moment of a round, For green on the left', () => 
   const g = sp.indexOf('dside green'), p = sp.indexOf('dside purple');
   assert.ok(g > 0 && p > g, 'green (For) before purple (Against)');
   assert.match(sp, /dside green live/); assert.match(sp, /dside purple dim/);
-  assert.match(sp, /<div class="dpart">Opening<\/div><div class="dclock">0:30<\/div>/, 'their screen, the clock waiting at full time');
+  assert.match(sp, /<div class="dpart">Opening<\/div><div class="dclock">Get ready<\/div>/, 'their screen, the clock waiting at full time');
   ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 5), { op: 'clock' }], seeded(9)));
   assert.match(draw(d, t), /<div class="dpart">Opening<\/div><div class="dclock" data-debate-end=/, 'GO: the countdown');
   ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND], seeded(9)));
@@ -264,7 +272,7 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   assert.match(landed, new RegExp(`faceoff__pair--solo chase__pair is-won">.*${d.pairs[w][0]}`)); assert.doesNotMatch(landed, new RegExp(`>${d.pairs[1 - w][0]}<`), 'only the winners');
   assert.match(landed, /win the toss/);
   const wt = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }], seeded(4));
-  assert.match(paint(wt.d, wt.t), /is-speaking">[\s\S]*class="clock">0:30</, 'before GO: full time, no countdown');
+  assert.match(paint(wt.d, wt.t), /is-speaking">[\s\S]*class="clock is-ready">Get ready</, 'before GO: Get ready, no countdown');
   const sp = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'clock' }], seeded(4));
   const g = paint(sp.d, sp.t);
   assert.match(g, /screen--for-opening/);
@@ -277,7 +285,7 @@ test('green and purple: the design’s screens, the chase lands on the toss winn
   const won = run(sh, [...steps, { op: 'side', side: 'for', wait: 6000 }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'speak' }, { op: 'cheer' }, { op: 'win', side: 'against' }], seeded(4));
   const wh = paint(won.d, won.t);
   assert.match(wh, /side side--against is-lit is-winner"><div class="badge">/);
-  assert.match(wh, /side side--for is-dim/);
+  assert.doesNotMatch(wh, /side side--for/, "only the winners on the winner screen"); assert.match(wh, /versus--champ/);
 });
 
 test('the console tabs: back and forward to any step the round has reached, keeping what was decided', () => {
@@ -363,4 +371,24 @@ test('the cheer: highlight one side (again: both), only while the room is cheeri
   step({ op: 'highlight', side: 'against' }); assert.equal(d.hl, 'against');
   step({ op: 'highlight', side: 'against' }); assert.equal(d.hl, null, 'the same side again: both');
   step({ op: 'highlight', side: 'for' }); step({ op: 'highlight' }); assert.equal(d.hl, null, 'Show both');
+});
+
+test('a minute to prepare: GO puts it before the openings and before the closings', () => {
+  const sh = show();
+  let { d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 4)], seeded(6));
+  assert.equal(d.phase, 'sides');
+  const go = () => { const nx = Debate.next(sh, d, t); const r = Debate.reduce(sh, d, { op: nx.action }, (t += 1000)); assert.equal(r.error, undefined, r.error); d = r.state; return nx; };
+  assert.equal(go().action, 'prep'); assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'opener');
+  const v = Debate.view(sh, d, t); assert.equal(v.prep.secs, 60); assert.equal(v.prep.endsAt, d.prep.start + 60000);
+  d = Debate.reduce(sh, d, { op: 'extend' }, t).state; assert.equal(d.prep.secs, 75, '+15 s works on prep too');
+  assert.match(Debate.next(sh, d, t).label, /Green opener/);
+  go(); assert.equal(d.phase, 'speech'); assert.equal(d.speech.n, 0);
+  go(); go(); go(); assert.equal(d.speech.n, 1); assert.ok(d.speech.start);   // clock, purple opener, clock
+  assert.match(Debate.next(sh, d, t).label, /prepare the closings/);
+  go(); assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'closer');
+  go(); assert.equal(d.speech.n, 2, 'then the green closer');
+  // the Speeches tab from before lands on the openings' prep
+  ({ d, t } = run(sh, [{ op: 'draw' }, ...ROUND.slice(0, 4)], seeded(6)));
+  d = Debate.reduce(sh, d, { op: 'goto', step: 4 }, t + 1000).state;
+  assert.equal(d.phase, 'prep'); assert.equal(d.prep.part, 'opener');
 });

@@ -123,7 +123,7 @@ function check(obj, dir, exists) {
         if (!tp.length) warn('No debate topics yet.');
       }
       Object.entries(dbt.times || {}).forEach(([k, v]) => {
-        if (!['opener', 'closer'].includes(k)) warn(`"debate.times.${k}" isn't a debate clock (opener, closer).`);
+        if (!['opener', 'closer', 'prep'].includes(k)) warn(`"debate.times.${k}" isn't a debate clock (opener, closer, prep).`);
         else if (!(Number.isInteger(v) && v >= 5 && v <= 600)) err(`"debate.times.${k}" is whole seconds, 5 to 600.`);
       });
       const btns = new Set(((obj.music && obj.music.tracks) || []).map((t) => t && t.button));

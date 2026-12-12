@@ -135,14 +135,14 @@ function debateEffects(a, b, action) {
   const track = (n) => { if (n) music.play(n); };
   const sting = (n) => { if (n) music.stinger(n); };
   if (action && action.op === 'goto') {
-    if (pb !== pa) track({ ready: m.lobby, drawn: m.setup, topic: m.setup, toss: m.setup, sides: m.setup, speech: speechBed(b.speech), cheer: m.vote || m.closer || m.setup, won: m.lobby, final: m.champion }[pb]);
+    if (pb !== pa) track({ ready: m.lobby, drawn: m.setup, topic: m.setup, toss: m.setup, sides: m.setup, prep: m.setup, speech: speechBed(b.speech), cheer: m.vote || m.closer || m.setup, won: m.lobby, final: m.champion }[pb]);
     else if (pb === 'speech' && a && a.speech && a.speech.n !== b.speech.n) track(speechBed(b.speech));
     if (pb === 'toss' && Date.now() - b.toss.at < 1000) { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }
   } else if (pb !== pa || (a && b.round !== a.round)) {
     if (pb === 'drawn' && (pa === 'ready' || pa === 'won')) track(m.setup);
     else if (pb === 'topic' && pa === 'drawn') sting(snd.topic);
     else if (pb === 'toss') { sting(snd.coin); setTimeout(() => broadcast(), Debate.TOSS_MS); }   // the coin lands: GO's line changes
-    else if (pb === 'speech' && pa === 'sides') track(speechBed(b.speech));
+    else if (pb === 'speech' && (pa === 'sides' || pa === 'prep')) track(speechBed(b.speech));   // (prep keeps what's playing)
     else if (pb === 'cheer') track(m.vote);   // the room cheers over the voting bed
     else if (pb === 'won' && pa === 'cheer') { sting(snd.win); track(m.lobby); }
     else if (pb === 'final') track(m.champion);
@@ -151,7 +151,7 @@ function debateEffects(a, b, action) {
   if (!(action && action.op === 'goto') && pb === 'speech' && pa === 'speech' && a.speech && a.speech.n < 2 && b.speech.n >= 2) track(speechBed(b.speech));
   // a speaker's time running out: the time sound, once, when the clock hits zero (moved on before then: none)
   clearTimeout(debateEffects.t);
-  const sp = pb === 'speech' && b.speech;
+  const sp = (pb === 'speech' && b.speech) || (pb === 'prep' && b.prep);   // a speech's clock, or the prep's
   if (sp && sp.start && snd.time) {
     const left = sp.start + sp.secs * 1000 - Date.now();
     if (left > 0) debateEffects.t = setTimeout(() => sting(snd.time), left);
